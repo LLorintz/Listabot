@@ -1,0 +1,3825 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ListaBot: Bejáró Műhely v9 — Python listák, szövegek és metódusok</title>
+<meta name="claude:search" content="Interaktív magyar nyelvű játék Python listák tanulásához: egy robot viszi az adatokat a bemenettől a listáig és a kimenetig. Kézi játék, blokképítő és Python-kód tükör, 18 feladattal a SuliPy-hoz kapcsolódva. Hasonló: kódolós gyakorlójáték, Python-oktató.">
+<style>
+  :root {
+    --floor: #f5efe2;
+    --floor-grid: #e8dec9;
+    --slate: #1f333b;
+    --slate-2: #28414b;
+    --slate-3: #33525e;
+    --slate-deep: #15242a;
+    --border: #416270;
+    --amber: #c98a2e;
+    --amber-hi: #e6a844;
+    --sage: #2b7a52;
+    --sage-hi: #39a16d;
+    --terra: #b44437;
+    --terra-hi: #d45849;
+    --ink: #1a2328;
+    --paper: #fcf8ef;
+    --text: #f4f1ea;
+    --muted: #b7c6cc;
+    --mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--slate-deep); color: var(--text);
+    font-family: var(--sans); overflow: hidden;
+  }
+
+  .app {
+    display: flex; flex-direction: column;
+    width: 100%; height: 100vh; height: 100dvh;
+  }
+
+  /* ===== FELSŐ VÉKONY FEJLÉC ===== */
+  header.topbar {
+    flex: 0 0 auto;
+    height: 48px;
+    padding: 0 12px;
+    background: var(--slate);
+    border-bottom: 2px solid #0e191d;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    z-index: 20;
+  }
+  .top-left, .top-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .logo-badge {
+    font-family: var(--mono); font-weight: 900; font-size: 0.85rem;
+    background: linear-gradient(135deg, var(--amber-hi), var(--amber));
+    color: var(--ink); padding: 4px 8px; border-radius: 7px;
+    border: 1px solid #8a5c16; flex: 0 0 auto;
+  }
+  .top-title {
+    font-weight: 800; font-size: 0.9rem; color: #fffaf0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .btn {
+    appearance: none; border: 1px solid var(--border);
+    background: var(--slate-2); color: var(--text);
+    font-family: var(--sans); font-size: 0.74rem; font-weight: 700;
+    padding: 5px 9px; border-radius: 7px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    white-space: nowrap; transition: background 0.12s, border-color 0.12s;
+  }
+  .btn:hover:not(:disabled) { background: var(--slate-3); border-color: #6b91a1; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.active { background: var(--amber); border-color: #9e6819; color: #191206; font-weight: 800; }
+  .btn-amber { background: var(--amber); border-color: #9e6819; color: #191206; font-weight: 800; }
+  .btn-amber:hover:not(:disabled) { background: var(--amber-hi); }
+  .btn-sage { background: var(--sage); border-color: #1e593b; color: #f0fff6; font-weight: 800; }
+  .btn-sage:hover:not(:disabled) { background: var(--sage-hi); }
+  .btn-terra { background: var(--terra); border-color: #822e24; color: #fff5f3; font-weight: 800; }
+  .btn-terra:hover:not(:disabled) { background: var(--terra-hi); }
+  .btn-ghost { background: transparent; border-color: var(--border); }
+
+  .mode-tabs {
+    display: inline-flex; background: var(--slate-deep);
+    border: 1px solid var(--border); border-radius: 8px; padding: 2px; gap: 2px;
+  }
+  .mode-tab {
+    border: none; background: transparent; color: var(--muted);
+    font-size: 0.72rem; font-weight: 800; padding: 4px 10px; border-radius: 6px; cursor: pointer;
+  }
+  .mode-tab.active { background: var(--amber); color: var(--ink); }
+
+  .focus-pill {
+    font-family: var(--mono); font-size: 0.7rem; font-weight: 800;
+    padding: 3px 8px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--slate-deep); color: #f3d28e;
+    white-space: nowrap;
+  }
+  .focus-pill.term { border-color: var(--sage-hi); color: #9cf2c6; }
+
+  /* ===== HÁROMHASÁBOS MUNKATERÜLET ===== */
+  .workspace {
+    flex: 1 1 auto; display: grid;
+    grid-template-columns: 248px minmax(0, 1fr) 364px;
+    min-height: 0; overflow: hidden;
+  }
+  .workspace.sidebar-collapsed { grid-template-columns: 0px minmax(0, 1fr) 364px; }
+  .workspace.sidebar-collapsed aside.left-col { overflow: hidden; border-right: none; }
+
+  /* ===== BAL SÁV: MODULOK ===== */
+  aside.left-col {
+    background: var(--slate); border-right: 2px solid #0e191d;
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .left-stats {
+    padding: 7px 10px; background: var(--slate-deep); border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 0.72rem; font-weight: 800; color: #f2cf88;
+  }
+  .mod-scroll {
+    flex: 1 1 auto; overflow-y: auto; padding: 7px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .mod-group {
+    background: var(--slate-deep); border: 1px solid #304b56; border-radius: 8px; overflow: hidden;
+  }
+  .mod-head {
+    width: 100%; border: none; background: var(--slate-2); color: #f6dca6;
+    font-size: 0.73rem; font-weight: 800; padding: 7px 9px;
+    display: flex; justify-content: space-between; align-items: center; cursor: pointer; text-align: left;
+  }
+  .mod-head:hover { background: var(--slate-3); }
+  .mod-body { padding: 4px; display: flex; flex-direction: column; gap: 2px; }
+  .mod-group.collapsed .mod-body { display: none; }
+
+  .task-btn {
+    width: 100%; border: 1px solid transparent; background: transparent; color: #e2ecef;
+    font-size: 0.72rem; font-weight: 600; padding: 5px 7px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: space-between; gap: 5px;
+    cursor: pointer; text-align: left;
+  }
+  .task-btn:hover { background: var(--slate-2); }
+  .task-btn.active { background: rgba(201,138,46,0.22); border-color: var(--amber); color: #ffe5ad; font-weight: 800; }
+  .task-icons { font-family: var(--mono); font-size: 0.7rem; white-space: nowrap; flex: 0 0 auto; color: #f5d896; }
+
+  .left-footer {
+    padding: 7px; border-top: 1px solid var(--border); background: var(--slate-deep);
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .confirm-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    background: #3d1c19; border: 1px solid var(--terra); border-radius: 6px;
+    padding: 5px 7px; font-size: 0.7rem;
+  }
+
+  /* ===== KÖZÉPSŐ OSZLOP ===== */
+  main.center-col {
+    display: flex; flex-direction: column; min-width: 0; min-height: 0;
+    background: #1a2a31; overflow: hidden;
+  }
+  .desc-bar {
+    flex: 0 0 auto; padding: 7px 12px;
+    background: var(--slate-2); border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .desc-main { font-size: 0.76rem; line-height: 1.38; color: #f6f2ea; }
+  .info-strip {
+    font-size: 0.72rem; font-family: var(--mono);
+    background: #152b22; border: 1px solid var(--sage); color: #b9f5d5;
+    padding: 4px 8px; border-radius: 6px;
+  }
+  .warn-strip {
+    font-size: 0.72rem;
+    background: #382a14; border: 1px solid var(--amber); color: #fce3ae;
+    padding: 4px 8px; border-radius: 6px;
+  }
+
+  .canvas-wrap {
+    flex: 1 1 auto; min-height: 220px; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    padding: 6px; background: #142228; overflow: hidden;
+    outline: none;
+  }
+  .canvas-wrap.focused { box-shadow: inset 0 0 0 3px var(--amber-hi); }
+  canvas#gameCanvas {
+    display: block; max-width: 100%; max-height: 100%;
+    border-radius: 10px; border: 2px solid #456573;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.42);
+    cursor: pointer; touch-action: none;
+  }
+
+  /* Ok-okozati Python visszajelző sáv */
+  .causal-bar {
+    flex: 0 0 auto; min-height: 30px; padding: 5px 12px;
+    background: var(--slate-deep); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    font-family: var(--mono); font-size: 0.73rem; font-weight: 700;
+    display: flex; align-items: center; gap: 8px; color: #f5deb3;
+  }
+  .causal-bar.ok { background: #142c20; color: #9df0c5; border-top-color: var(--sage); }
+  .causal-bar.err { background: #381c19; color: #ffc2ba; border-top-color: var(--terra); }
+  .causal-bar.warn { background: #362812; color: #ffe09e; border-top-color: var(--amber); }
+
+  /* Kompakt Terminál + Vezérlőpult */
+  .ctrl-dock {
+    flex: 0 0 auto; background: var(--slate); padding: 7px 10px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .dock-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .term-input {
+    flex: 1 1 150px; min-width: 120px;
+    background: #111d22; color: #fff8e7;
+    border: 1.5px solid var(--border); border-radius: 7px;
+    padding: 5px 9px; font-family: var(--mono); font-size: 0.8rem; outline: none;
+  }
+  .term-input:focus { border-color: var(--sage-hi); box-shadow: 0 0 0 2px rgba(57,161,109,0.28); }
+  .term-input:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .dpad-mini { display: inline-flex; align-items: center; gap: 3px; }
+  .d-btn {
+    width: 28px; height: 26px; border-radius: 6px;
+    border: 1px solid #5a7b8a; background: var(--slate-2); color: #fff;
+    font-weight: 900; font-size: 0.78rem; cursor: pointer;
+    display: grid; place-items: center; user-select: none; touch-action: none;
+  }
+  .d-btn:active { background: var(--amber); color: var(--ink); }
+
+  .out-log-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mini-con {
+    background: #101b20; border: 1px solid #304b56; border-radius: 7px;
+    padding: 4px 8px; height: 72px; overflow-y: auto;
+    font-family: var(--mono); font-size: 0.71rem; line-height: 1.4;
+  }
+  .mini-con-label {
+    font-size: 0.62rem; font-weight: 800; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px;
+  }
+  .c-ok { color: #8ff0be; }
+  .c-err { color: #ffb3a9; }
+  .c-in { color: #90d5ff; }
+  .c-sys { color: #f6d58f; }
+  .chip-wrap { display: flex; flex-wrap: wrap; gap: 3px; }
+  .chip {
+    background: #1b4330; border: 1px solid var(--sage-hi); color: #d6ffea;
+    padding: 1px 6px; border-radius: 5px; font-weight: 700;
+  }
+
+  /* Pálya kész sáv */
+  .done-banner {
+    display: none; flex: 0 0 auto; padding: 7px 12px;
+    background: #143626; border-top: 2px solid var(--sage-hi);
+    align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .done-banner.show { display: flex; }
+
+  /* ===== JOBB SÁV: PYTHON-TÜKÖR & BLOKKÉPÍTŐ ===== */
+  aside.right-col {
+    background: var(--slate); border-left: 2px solid #0e191d;
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .right-head {
+    padding: 7px 10px; background: var(--slate-deep); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+  }
+  .scaff-tabs { display: inline-flex; gap: 2px; background: #0f1b20; padding: 2px; border-radius: 6px; border: 1px solid var(--border); }
+  .scaff-btn {
+    border: none; background: transparent; color: var(--muted);
+    font-size: 0.67rem; font-weight: 800; padding: 3px 6px; border-radius: 4px; cursor: pointer;
+  }
+  .scaff-btn.active { background: var(--slate-3); color: #ffe3a8; }
+
+  .right-body {
+    flex: 1 1 auto; overflow-y: auto; padding: 9px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+
+  .py-card {
+    background: #101b20; border: 1px solid #35525e; border-radius: 8px;
+    padding: 7px 0; font-family: var(--mono); font-size: 0.71rem; line-height: 1.56;
+    overflow-x: auto;
+  }
+  .py-line {
+    display: flex; gap: 7px; padding: 1px 8px; white-space: pre;
+    border-left: 3px solid transparent;
+  }
+  .py-line.active-py { background: rgba(201,138,46,0.28); border-left-color: var(--amber-hi); }
+  .py-ln { color: #5f7f8c; min-width: 17px; text-align: right; user-select: none; }
+  .py-kw { color: #e0aaff; font-weight: 700; }
+  .py-fn { color: #7cd4fd; }
+  .py-str { color: #86efac; }
+  .py-num { color: #fcd34d; }
+  .py-cm { color: #7b939e; font-style: italic; }
+  .blank-inp {
+    min-width: 82px; width: 88px; background: #1e333b; color: #ffe39e;
+    border: 1px dashed var(--amber-hi); border-radius: 4px;
+    font-family: var(--mono); font-size: 0.7rem; padding: 1px 5px; outline: none;
+  }
+  .blank-inp.ok { border-color: var(--sage-hi); color: #9df7c8; background: #143022; }
+  .blank-inp.err { border-color: var(--terra-hi); color: #ffb3a8; background: #361916; }
+
+  .meta-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .mtag {
+    font-family: var(--mono); font-size: 0.64rem; font-weight: 800;
+    padding: 2px 6px; border-radius: 5px;
+    background: #172b33; border: 1px solid #416270; color: #b5e6ff;
+  }
+  .mtag.mut { border-color: var(--amber); color: #fde1a4; background: #302412; }
+  .mtag.new { border-color: var(--sage-hi); color: #a7f5cb; background: #122d20; }
+
+  /* Blokképítő panel */
+  .prog-panel { display: flex; flex-direction: column; gap: 7px; }
+  .prog-list { display: flex; flex-direction: column; gap: 4px; }
+  .prog-row {
+    display: flex; align-items: center; gap: 4px;
+    background: #142329; border: 1px solid #35525e; border-radius: 7px;
+    padding: 4px 6px; font-family: var(--mono); font-size: 0.69rem;
+  }
+  .prog-row.active { border-color: var(--amber-hi); background: #362811; box-shadow: inset 3px 0 0 var(--amber-hi); }
+  .prog-row.err { border-color: var(--terra-hi); background: #3b1c18; }
+  .pal-btn, .prog-code { white-space: pre-wrap; }
+  .prog-code { flex: 1 1 auto; word-break: break-word; }
+  .mini-ico {
+    width: 20px; height: 20px; border: none; border-radius: 4px;
+    background: var(--slate-2); color: #fff; cursor: pointer; font-size: 0.66rem;
+  }
+  .mini-ico:hover { background: var(--slate-3); }
+  .mini-ico.del:hover { background: var(--terra); }
+  .palette-box {
+    background: #101b20; border: 1px solid #35525e; border-radius: 8px; padding: 6px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .pal-btn {
+    border: 1px solid #416270; background: #1d3038; color: #e8f1f5;
+    font-family: var(--mono); font-size: 0.68rem; text-align: left;
+    padding: 4px 7px; border-radius: 6px; cursor: pointer;
+  }
+  .pal-btn:hover { background: var(--slate-3); border-color: var(--amber); }
+
+  /* Kvíz doboz */
+  .quiz-box {
+    background: #162930; border: 1px solid var(--amber); border-radius: 8px; padding: 8px;
+    display: flex; flex-direction: column; gap: 6px; font-size: 0.74rem;
+  }
+  .quiz-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .quiz-nav { display: inline-flex; gap: 4px; }
+  .quiz-tab {
+    border: 1px solid var(--border); background: var(--slate-deep); color: var(--muted);
+    font-size: 0.67rem; font-weight: 800; padding: 2px 7px; border-radius: 5px; cursor: pointer;
+  }
+  .quiz-tab.active { background: var(--amber); color: var(--ink); border-color: #9e6819; }
+  .quiz-tab.solved { border-color: var(--sage-hi); color: #9df7c8; }
+  .quiz-tab.active.solved { background: var(--sage-hi); color: #0c1f14; }
+  .quiz-opt {
+    width: 100%; text-align: left; border: 1px solid #456573; background: var(--slate-deep);
+    color: #f0f4f5; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 0.72rem;
+  }
+  .quiz-opt:hover:not(:disabled) { border-color: var(--amber-hi); }
+  .quiz-opt.ok { border-color: var(--sage-hi); background: #143626; }
+  .quiz-opt.err { border-color: var(--terra-hi); background: #3b1c18; }
+
+  /* ===== MODALOK ===== */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(10, 18, 22, 0.78);
+    backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center;
+    padding: 14px; z-index: 60;
+  }
+  .overlay.hidden { display: none; }
+  .modal-card {
+    background: var(--slate); color: var(--text);
+    border: 2px solid var(--border); border-radius: 12px;
+    width: min(780px, 96vw); max-height: 90vh; overflow-y: auto;
+    padding: 16px 18px; box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+  }
+  textarea.json-ta {
+    width: 100%; min-height: 220px; background: #0f1a1f; color: #9df7c8;
+    border: 1.5px solid var(--border); border-radius: 8px; padding: 10px;
+    font-family: var(--mono); font-size: 0.73rem; outline: none;
+  }
+
+  @media (max-width: 1120px) {
+    html, body { overflow: auto; }
+    .app { height: auto; min-height: 100dvh; }
+    .workspace, .workspace.sidebar-collapsed { grid-template-columns: 1fr; overflow: visible; }
+    aside.left-col, aside.right-col { border: none; border-top: 2px solid #0e191d; max-height: 400px; }
+    .canvas-wrap { min-height: 290px; }
+    .out-log-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- FELSŐ FEJLÉC -->
+  <header class="topbar">
+    <div class="top-left">
+      <button class="btn btn-ghost" id="btnToggleSide" type="button" title="Oldalsáv ki-/becsukása">☰</button>
+      <span class="logo-badge">ListaBot v9</span>
+      <span class="top-title" id="topTaskTitle">1. Feladat</span>
+    </div>
+
+    <div class="top-right">
+      <div class="mode-tabs">
+        <button class="mode-tab active" id="tabManual" type="button">🎮 Kézi</button>
+        <button class="mode-tab" id="tabProgram" type="button">🧩 Program (Blokkok)</button>
+      </div>
+      <span class="focus-pill" id="focusPill" title="Esc: fókuszváltás">Fókusz: Pálya</span>
+      <button class="btn" id="btnReset" type="button">↺ Visszaállítás</button>
+      <button class="btn btn-amber" id="btnOpenJson" type="button">⚙ JSON Pályaszerkesztő</button>
+    </div>
+  </header>
+
+  <!-- HÁROMHASÁBOS FŐ NÉZET -->
+  <div class="workspace" id="workspace">
+    <!-- BAL ÖSSZECSUKHATÓ OLDALSÁV -->
+    <aside class="left-col">
+      <div class="left-stats">
+        <span>HALADÁS</span>
+        <span id="globalProgress">0 / 18</span>
+      </div>
+      <div class="mod-scroll" id="moduleList"></div>
+      <div class="left-footer">
+        <button class="btn btn-sage" id="btnCopySummary" type="button" style="width:100%;">📋 Összegzés másolása</button>
+        <button class="btn btn-terra" id="btnClearProgress" type="button" style="width:100%;">🗑 Haladás törlése</button>
+        <div class="confirm-row" id="confirmClearRow" style="display:none;">
+          <span>Biztos törlöd?</span>
+          <div style="display:flex;gap:3px;">
+            <button class="btn btn-terra" id="btnConfirmClearYes" type="button" style="padding:2px 6px;">Igen</button>
+            <button class="btn" id="btnConfirmClearNo" type="button" style="padding:2px 6px;">Nem</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- KÖZÉPSŐ FŐ RÉSZ -->
+    <main class="center-col">
+      <div class="desc-bar">
+        <div class="desc-main" id="taskDesc"></div>
+        <div class="info-strip" id="infoStrip" style="display:none;"></div>
+        <div class="warn-strip" id="warnStrip" style="display:none;"></div>
+      </div>
+
+      <div class="canvas-wrap focused" id="canvasWrap" tabindex="0" aria-label="ListaBot játéktér">
+        <canvas id="gameCanvas"></canvas>
+      </div>
+
+      <div class="causal-bar" id="causalBar">
+        <span id="causalIcon">ℹ</span>
+        <span id="causalText">Készen áll. Indulj az INBOX-hoz (Nyilak / WASD vagy kattintás)!</span>
+      </div>
+
+      <!-- KÉSZ SÁV (teljesítés után) -->
+      <div class="done-banner" id="doneBanner">
+        <span style="font-weight:900;font-size:0.82rem;color:#9df7c8;">✓ Pálya kész! <span id="doneModeTag" style="font-weight:600;color:#d6ffe7;"></span></span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-amber" id="btnCopyPy" type="button">🐍 Python-kód másolása</button>
+          <button class="btn btn-sage" id="btnNextTask" type="button">Következő feladat →</button>
+        </div>
+      </div>
+
+      <!-- KOMPAKT TERMINÁL & VEZÉRLŐPULT -->
+      <div class="ctrl-dock">
+        <div class="dock-row">
+          <input id="termInput" class="term-input" type="text" placeholder="Érték..." />
+          <button class="btn btn-sage" id="btnSend" type="button">Küldés [Enter]</button>
+          <button class="btn" id="btnEmptyEnter" type="button">Üres ENTER</button>
+          <button class="btn" id="btnSample" type="button">Mintaadat</button>
+          <button class="btn btn-amber" id="btnFast40" type="button" style="display:none;" disabled title="Előbb vidd végig a 6 minta-elemet!">⚡ Teljes [1; 40] gyorsfuttatás</button>
+          <button class="btn" id="btnReroll" type="button" style="display:none;">🎲 Újrasorsolás</button>
+          <div id="presetBtns" style="display:inline-flex;gap:4px;flex-wrap:wrap;"></div>
+        </div>
+
+        <div class="dock-row" style="justify-content:space-between;">
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <button class="btn btn-amber" id="btnSpaceBtn" type="button">Space: Művelet</button>
+            <div class="dpad-mini">
+              <button class="d-btn" data-dir="ArrowLeft" type="button">←</button>
+              <button class="d-btn" data-dir="ArrowUp" type="button">↑</button>
+              <button class="d-btn" data-dir="ArrowDown" type="button">↓</button>
+              <button class="d-btn" data-dir="ArrowRight" type="button">→</button>
+            </div>
+            <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.7rem;color:var(--muted);cursor:pointer;">
+              <input type="checkbox" id="chkFloorRing" /> Segítő padlógyűrű
+            </label>
+          </div>
+
+          <div id="m3SortToggle" style="display:none;align-items:center;gap:5px;font-size:0.7rem;">
+            <span style="color:var(--muted);">Rendezés:</span>
+            <button class="btn active" id="btnSortPy" type="button" style="padding:3px 7px;font-size:0.68rem;">Python sorted()</button>
+            <button class="btn" id="btnSortHu" type="button" style="padding:3px 7px;font-size:0.68rem;">Magyar ábécé</button>
+          </div>
+        </div>
+
+        <div class="out-log-grid">
+          <div class="mini-con">
+            <div class="mini-con-label">Terminál &amp; Python diagnosztika</div>
+            <div id="termLog"></div>
+          </div>
+          <div class="mini-con">
+            <div class="mini-con-label">Kimenet (OUTBOX / print)</div>
+            <div class="chip-wrap" id="outConsole"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- JOBB SÁV: PYTHON-TÜKÖR + BLOKKÉPÍTŐ + KVÍZ -->
+    <aside class="right-col">
+      <div class="right-head">
+        <span id="rightTitle" style="font-size:0.72rem;font-weight:800;color:#ffe2a3;">🐍 PYTHON-TÜKÖR</span>
+        <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+          <button class="btn" id="btnPythonic" type="button" style="display:none;padding:2px 6px;font-size:0.66rem;" title="Kezdő for-ciklus / Haladó Pythonic változat">Alap</button>
+          <div class="scaff-tabs" id="scaffTabs">
+            <button class="scaff-btn active" data-scaff="full" type="button">Teljes kód</button>
+            <button class="scaff-btn" data-scaff="blank" type="button">Vázlat (___)</button>
+            <button class="scaff-btn" data-scaff="hidden" type="button">Rejtett</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="right-body">
+        <!-- Metódus visszatérési címkék (4. modulban) -->
+        <div class="meta-tags" id="methodTags" style="display:none;">
+          <span class="mtag mut">.append(x) → helyben · None</span>
+          <span class="mtag mut">.remove(x) → helyben · None</span>
+          <span class="mtag mut">.sort() → helyben · None</span>
+          <span class="mtag">.count(x) → csak olvas · int</span>
+          <span class="mtag new">sorted(lista) → új lista</span>
+          <span class="mtag new">.strip() / .split() → új str / list</span>
+        </div>
+
+        <!-- PYTHON-TÜKÖR -->
+        <div id="pythonView">
+          <div class="py-card" id="pyMirror"></div>
+          <div id="scaffActions" style="display:none;margin-top:6px;gap:5px;flex-wrap:wrap;">
+            <button class="btn btn-sage" id="btnCheckBlanks" type="button">✓ Ellenőrzés [Enter]</button>
+            <button class="btn" id="btnRevealCode" type="button">👁 Felfedés kérésre</button>
+          </div>
+        </div>
+
+        <!-- BLOKKÉPÍTŐ / PROGRAM MÓD -->
+        <div id="programView" class="prog-panel" style="display:none;">
+          <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+            <button class="btn btn-amber" id="btnProgRun" type="button">▶ Program futtatása</button>
+            <button class="btn" id="btnProgStep" type="button">⏭ Lépés</button>
+            <button class="btn btn-terra" id="btnProgStop" type="button" disabled>■ Állj</button>
+            <select id="selSpeed" class="btn" style="padding:4px 5px;font-size:0.7rem;">
+              <option value="1">1×</option>
+              <option value="3" selected>3×</option>
+              <option value="8">Turbó</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <button class="btn btn-sage" id="btnLoadSolution" type="button" style="font-size:0.69rem;">💡 Minta megoldás (segítség)</button>
+            <button class="btn" id="btnClearProg" type="button" style="font-size:0.69rem;">🗑 Törlés</button>
+          </div>
+
+          <div class="prog-list" id="progList"></div>
+
+          <div class="palette-box">
+            <div style="font-size:0.65rem;font-weight:800;color:var(--muted);text-transform:uppercase;">Kattintható Python-blokkok</div>
+            <div id="blockPalette" style="display:flex;flex-direction:column;gap:3px;"></div>
+          </div>
+        </div>
+
+        <!-- GONDOLKODTATÓ KVÍZ (teljesítés után) -->
+        <div class="quiz-box" id="quizBox" style="display:none;">
+          <div class="quiz-head">
+            <span style="font-weight:900;color:#ffe2a3;">🧠 Ellenőrzőkérdés <span id="quizProgressBadge" style="font-size:0.69rem;color:#9df7c8;"></span></span>
+            <div class="quiz-nav" id="quizNav"></div>
+          </div>
+          <div id="quizQuestion"></div>
+          <div id="quizOptions" style="display:flex;flex-direction:column;gap:4px;"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <div id="quizFeedback" style="font-size:0.71rem;flex:1 1 auto;"></div>
+            <div style="display:flex;gap:4px;">
+              <button class="btn" id="btnQuizExplain" type="button" style="display:none;padding:2px 7px;font-size:0.68rem;">💡 Magyarázat</button>
+              <button class="btn" id="btnQuizRetry" type="button" style="display:none;padding:2px 7px;font-size:0.68rem;">↻ Újrapróbálom</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- JSON PÁLYASZERKESZTŐ MODAL -->
+<div class="overlay hidden" id="jsonOverlay" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h2 style="margin:0;font-size:1.05rem;">⚙ JSON Pályaszerkesztő (v9 séma · validált &amp; XSS-biztos)</h2>
+      <button class="btn" id="btnCloseJson" type="button">✕ Bezárás</button>
+    </div>
+    <p style="font-size:0.74rem;color:var(--muted);margin:0 0 8px;">
+      Kötelező nem-üres mezők: <code>id</code>, <code>module</code>, <code>title</code>, <code>description</code>, <code>rule</code>, <code>sample</code>.
+      A <code>rule.divisor</code> pozitív egész, <code>min</code>/<code>max</code> véges szám lehet. Gyári <code>id</code> nem írható felül.
+    </p>
+    <textarea id="jsonTa" class="json-ta"></textarea>
+    <div id="jsonErr" style="color:#ffb3a8;font-family:var(--mono);font-size:0.73rem;margin-top:6px;display:none;"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;margin-top:10px;">
+      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+        <button class="btn btn-amber" id="btnJsonSave" type="button">💾 Mentés</button>
+        <button class="btn" id="btnJsonTpl" type="button">+ Példa sablon</button>
+        <button class="btn" id="btnJsonCopy" type="button">📋 Másolás</button>
+        <button class="btn btn-sage" id="btnJsonExport" type="button">⬇ Export (.json)</button>
+        <button class="btn" id="btnJsonImport" type="button">⬆ Import (.json)</button>
+        <input type="file" id="jsonFileInp" accept=".json,application/json" style="display:none;" />
+      </div>
+      <button class="btn btn-terra" id="btnJsonClearCustom" type="button">Saját pályák törlése</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =====================================================================
+   * 1. KONSTANSOK ÉS SEGÉDFÜGGVÉNYEK
+   * ===================================================================== */
+  const LOGICAL_W = 900;
+  const LOGICAL_H = 500;
+  const STORAGE_KEY = 'listabot_v9_state';
+  const SCHEMA_VERSION = 9;
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function showSpaces(s) {
+    return String(s).replace(/ /g, '␣');
+  }
+  function pyStr(v) {
+    if (typeof v === 'string') return v.includes("'") ? `"${v}"` : `'${v}'`;
+    if (Array.isArray(v)) return '[' + v.map(pyStr).join(', ') + ']';
+    if (v === null || v === undefined) return 'None';
+    return String(v);
+  }
+  function randInt(a, b) {
+    return Math.floor(Math.random() * (b - a + 1)) + a;
+  }
+  function makeListWithAdjacentDup(len = 10) {
+    const arr = Array.from({ length: len }, () => randInt(1, 3));
+    const idx = randInt(0, len - 2);
+    arr[idx + 1] = arr[idx];
+    return arr;
+  }
+  function fisherYates(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function getSentenceKind(s) {
+    const t = String(s).trim();
+    if (!t) return 'üres';
+    if (t.endsWith('?!') || t.endsWith('!?')) return 'kérdő-felkiáltó (vegyes)';
+    if (t.endsWith('...')) return 'hárompont (befejezetlen)';
+    const last = t[t.length - 1];
+    if (last === '.') return 'kijelentő';
+    if (last === '?') return 'kérdő';
+    if (last === '!') return 'felkiáltó / felszólító / óhajtó';
+    return 'hiányzó vagy ismeretlen mondatvégi jel';
+  }
+  function isPyUpper(ch) {
+    return ch === ch.toUpperCase() && ch !== ch.toLowerCase();
+  }
+  function isPyLower(ch) {
+    return ch === ch.toLowerCase() && ch !== ch.toUpperCase();
+  }
+  function isUnicodeLetter(ch) {
+    try { return /^\p{L}$/u.test(String(ch)); }
+    catch (_) { return /^[a-zA-ZáéíóöőúüűÁÉÍÓÖŐÚÜŰ]$/.test(String(ch)); }
+  }
+  function sortLettersPythonUnicode(arr) {
+    const up = arr.filter(isPyUpper).sort((a, b) => a.codePointAt(0) - b.codePointAt(0));
+    const lo = arr.filter(isPyLower).sort((a, b) => a.codePointAt(0) - b.codePointAt(0));
+    return [...up, ...lo];
+  }
+  function sortLettersHu(arr) {
+    const up = arr.filter(isPyUpper).sort((a, b) => a.localeCompare(b, 'hu'));
+    const lo = arr.filter(isPyLower).sort((a, b) => a.localeCompare(b, 'hu'));
+    return [...up, ...lo];
+  }
+  function highlightPy(line) {
+    let s = escapeHtml(line);
+    s = s.replace(/(#.*)$/g, '<span class="py-cm">$1</span>');
+    s = s.replace(/(&quot;.*?&quot;)/g, '<span class="py-str">$1</span>');
+    s = s.replace(/\b(while|True|False|for|in|if|elif|else|break|continue|and|or|not|range|import|any|def|return|lambda)\b/g, '<span class="py-kw">$1</span>');
+    s = s.replace(/\b(print|input|append|startswith|lower|upper|strip|split|count|remove|sort|sorted|len|join|randint|isupper|islower|isalpha|isdigit|endswith|int|list|index)\b/g, '<span class="py-fn">$1</span>');
+    s = s.replace(/\b(\d+)\b/g, '<span class="py-num">$1</span>');
+    return s;
+  }
+  function copyTextSafe(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (_) {}
+    document.body.removeChild(ta);
+    return Promise.resolve();
+  }
+
+  /* =====================================================================
+   * 2. A 4 MODUL ÉS MIND A 18 FELADAT (V9 PEDAGÓGIAI & SZAKMAI JAVÍTÁSOK)
+   * ===================================================================== */
+  const MODULES = [
+    { id: 'm1', name: '1. Listák bejárása' },
+    { id: 'm2', name: '2. Listák létrehozása' },
+    { id: 'm3', name: '3. Szövegek és listák' },
+    { id: 'm4', name: '4. Listák metódusai' }
+  ];
+
+  const BUILTIN_TASKS = [
+    // ---- 1. MODUL: Listák bejárása (4) ----
+    {
+      id: 'b1', module: 'm1', short: '1. [1;40] %3==0',
+      title: '1. Feladat — 3-mal osztható számok [1; 40]',
+      description: 'Bemelegítés a for-ciklushoz: járd be a zárt [1; 40] intervallumot, és írd ki a 3-mal osztható számokat! Kézzel vidd végig a 6 minta-elemet ([1, 2, 3, 4, 39, 40]), utána feloldódik a Teljes [1; 40] gyorsfuttatás.',
+      info: 'Tudtad? A range(1, 41) nem lista, hanem egy memóriatakarékos range objektum (listává a list(range(1, 41)) alakítja), de ugyanúgy bejárható for-ciklussal.',
+      warn: 'Figyelem: a range(1, 41) zárja bele a 40-et! A range(1, 40) csak 39-ig megy.',
+      mode: 'stream', listName: null, gateLabel: '% 3 == 0', defaultScaff: 'full',
+      sample: [1, 2, 3, 4, 39, 40],
+      pyCode: [
+        'for szam in range(1, 41):  # zárt [1; 40]',
+        '    if szam % 3 == 0:',
+        '        print(szam)'
+      ],
+      blankLines: [{ line: 0, tpl: 'for szam in range(1, ___):', ans: '41' }],
+      blocks: [
+        { id: 'b1_for_ok', code: 'for szam in range(1, 41):', ok: true },
+        { id: 'b1_if', code: '    if szam % 3 == 0:', ok: true },
+        { id: 'b1_pr', code: '        print(szam)', ok: true },
+        { id: 'b1_for_bad', code: 'for szam in range(1, 39):', trap: 'range_40' }
+      ],
+      solutions: [['b1_for_ok', 'b1_if', 'b1_pr']],
+      quizzes: [
+        {
+          q: 'Miért kell a range(1, 41) kifejezés a [1; 40] zárt intervallumhoz?',
+          opts: [
+            'Mert a felső határ kizárt (exkluzív) Pythonban, így 40-ig fut',
+            'Mert a range mindig 0-tól indul, és egyet hozzá kell adni',
+            'Mert a 40 páros szám, ezért 41-nél áll meg a ciklus'
+          ],
+          ans: 0,
+          exp: 'A range(start, stop) a stop előtti egész számig fut, ezért a 40 beleértéséhez 41 kell.'
+        },
+        {
+          q: 'Milyen típusú objektumot hoz létre a range(1, 41)?',
+          opts: [
+            'Egy range objektumot (listává a list(range(1, 41)) alakítja)',
+            'Egy 40 elemű Python listát (list típust) közvetlenül',
+            'Egy szöveget (str), amely vesszővel tartalmazza a számokat'
+          ],
+          ans: 0,
+          exp: 'A range() nem listát, hanem egy memóriatakarékos range objektumot ad, amely bejárható for-ciklussal.'
+        }
+      ]
+    },
+    {
+      id: 'b21', module: 'm1', short: '2.1 "t" és "T" szavak',
+      title: '2.1 Feladat — "t" és "T" kezdőbetűs szavak kiírása',
+      description: 'Járd be a FORRÁS LISTÁT (az elemek megmaradnak a memóriában, csak az olvasófej lép tovább!), és vidd az OUTBOX-ba a kis "t" vagy nagy "T" betűvel kezdődő szavakat!',
+      mode: 'stream', sourceList: true, listName: null, gateLabel: 'lower().startswith("t")', defaultScaff: 'full',
+      sample: ['ajtó', 'tojás', 'Ottó', 'Tamás', 'tép', 'Tesla', 'alma', 'python'],
+      pyCode: [
+        'szavak = ["ajtó", "tojás", "Ottó", "Tamás", "tép", "Tesla", "alma", "python"]',
+        'for szo in szavak:',
+        '    if szo.lower().startswith("t"):',
+        '        print(szo)'
+      ],
+      blankLines: [{ line: 2, tpl: '    if szo.lower().___("t"):', ans: 'startswith' }],
+      blocks: [
+        { id: 'b21_for', code: 'for szo in szavak:', ok: true },
+        { id: 'b21_if', code: '    if szo.lower().startswith("t"):', ok: true },
+        { id: 'b21_pr', code: '        print(szo)', ok: true },
+        { id: 'b21_bad', code: '    if szo.startswith("t"):', trap: 'case_t' }
+      ],
+      solutions: [['b21_for', 'b21_if', 'b21_pr']],
+      quizzes: [
+        {
+          q: 'Miért biztonságosabb a szo.lower().startswith("t"), mint a szo[0].lower() == "t"?',
+          opts: [
+            'Mert üres "" szöveg esetén sem dob IndexError hibát',
+            'Mert a [0] index csak számokat tartalmazó listáknál működik',
+            'Mert a startswith() helyben módosítja a lista elemeit'
+          ],
+          ans: 0,
+          exp: 'Üres stringnél a szo[0] IndexError-t okoz, míg a .startswith("t") biztonságosan False-t ad.'
+        },
+        {
+          q: 'Mi történik a szavak listával, miután lefutott a for szo in szavak: ciklus?',
+          opts: [
+            'A szavak lista változatlanul megmarad minden elemével együtt',
+            'A ciklus kiüríti a szavak listát, ahogy végighalad rajta',
+            'Csak a "t" betűs szavak maradnak meg a szavak listában'
+          ],
+          ans: 0,
+          exp: 'A for-ciklus csak olvas (bejár) a listából, nem törli ki az eredeti elemeket.'
+        }
+      ]
+    },
+    {
+      id: 'b22', module: 'm1', short: '2.2 "t"/"T" új listába',
+      title: '2.2 Feladat — "t"/"T" szavak új listába (.append)',
+      description: 'Ne egyesével írd ki a szavakat! Gyűjtsd őket az eredmeny = [] listába, és csak a végén vidd a kész listát az OUTBOX-ba.',
+      mode: 'collect', sourceList: true, listName: 'eredmeny', gateLabel: 'lower().startswith("t")', defaultScaff: 'blank',
+      sample: ['ajtó', 'tojás', 'Ottó', 'Tamás', 'tép', 'Tesla', 'alma', 'python'],
+      pyCode: [
+        'szavak = ["ajtó", "tojás", "Ottó", "Tamás", "tép", "Tesla", "alma", "python"]',
+        'eredmeny = []',
+        'for szo in szavak:',
+        '    if szo.lower().startswith("t"):',
+        '        eredmeny.append(szo)',
+        'print(eredmeny)'
+      ],
+      blankLines: [{ line: 4, tpl: '        eredmeny.___(szo)', ans: 'append' }],
+      blocks: [
+        { id: 'b22_init', code: 'eredmeny = []', ok: true },
+        { id: 'b22_for', code: 'for szo in szavak:', ok: true },
+        { id: 'b22_if', code: '    if szo.lower().startswith("t"):', ok: true },
+        { id: 'b22_app', code: '        eredmeny.append(szo)', ok: true },
+        { id: 'b22_pr', code: 'print(eredmeny)', ok: true },
+        { id: 'b22_bad1', code: '        print(szo)', trap: 'print_in_loop' },
+        { id: 'b22_bad2', code: '    print(eredmeny)', trap: 'print_list_each_step' }
+      ],
+      solutions: [['b22_init', 'b22_for', 'b22_if', 'b22_app', 'b22_pr']],
+      quizzes: [
+        {
+          q: 'Mi történik, ha a print(eredmeny) sor egy behúzással beljebb kerül a for-ciklusba?',
+          opts: [
+            'A ciklus minden egyes körében újra kiírja a részleges listát',
+            'Csak a legvégén, a teljes lista összeállása után írja ki egyszer',
+            'IndentationError hibával leáll még a futtatás előtt'
+          ],
+          ans: 0,
+          exp: 'A behúzás miatt a print(eredmeny) a ciklus törzséhez tartozik, így minden elemnél lefut.'
+        },
+        {
+          q: 'Mit ad vissza visszatérési értékként az eredmeny.append(szo) hívás?',
+          opts: [
+            'None értéket, mert helyben módosítja az eredmeny listát',
+            'Egy új listát a hozzáfűzött elemmel, az eredetit érintetlenül hagyva',
+            'A kibővített lista új elemszámát (int típust)'
+          ],
+          ans: 0,
+          exp: 'Az .append() helyben (in-place) bővíti a listát, visszatérési értéke None.'
+        }
+      ]
+    },
+    {
+      id: 'b3', module: 'm1', short: '3. %3==0 és páros',
+      title: '3. Feladat — 3-mal osztható páros számok (2 kapu!)',
+      description: 'Mindkét kapun át kell vinni a számot: előbb Kapu 1 (% 3 == 0), ha igaz, akkor Kapu 2 (% 2 == 0). Csak a 6-tal osztható szám mehet az OUTBOX-ba!',
+      mode: 'stream', sourceList: true, dualGate: true, listName: null, gateLabel1: '% 3 == 0', gateLabel2: '% 2 == 0', defaultScaff: 'blank',
+      sample: [4, 6, 9, 12, 15, 18, 7, 24],
+      pyCode: [
+        'szamok = [4, 6, 9, 12, 15, 18, 7, 24]',
+        'for szam in szamok:',
+        '    if szam % 3 == 0 and szam % 2 == 0:',
+        '        print(szam)'
+      ],
+      blankLines: [{ line: 2, tpl: '    if szam % 3 == 0 ___ szam % 2 == 0:', ans: 'and' }],
+      blocks: [
+        { id: 'b3_for', code: 'for szam in szamok:', ok: true },
+        { id: 'b3_if', code: '    if szam % 3 == 0 and szam % 2 == 0:', ok: true },
+        { id: 'b3_pr', code: '        print(szam)', ok: true },
+        { id: 'b3_bad', code: '    if szam % 3 == 0 or szam % 2 == 0:', trap: 'or_instead_and' }
+      ],
+      solutions: [['b3_for', 'b3_if', 'b3_pr']],
+      quizzes: [
+        {
+          q: 'Melyik kapun bukik el a 9-es szám, és miért?',
+          opts: [
+            'Kapu 2-n (% 2 == 0), mert 9 % 3 == 0 igaz, de 9 % 2 == 1',
+            'Kapu 1-en (% 3 == 0), mert a 9 páratlan szám',
+            'Egyiken sem, mert a 9 osztható 3-mal, így az and igaz lesz'
+          ],
+          ans: 0,
+          exp: '9 % 3 == 0 igaz (Kapu 1 OK), de 9 % 2 == 1 hamis (Kapu 2 bukás).'
+        },
+        {
+          q: 'Melyik egyetlen feltétel ekvivalens a (szam % 3 == 0 and szam % 2 == 0) feltétellel?',
+          opts: [
+            'szam % 6 == 0',
+            'szam % 5 == 0',
+            'szam % 3 == 2'
+          ],
+          ans: 0,
+          exp: 'Mivel 2 és 3 relatív prímek, a mindkettővel osztható számok pontosan a 6 többszörösei.'
+        }
+      ]
+    },
+
+    // ---- 2. MODUL: Listák létrehozása (5) ----
+    {
+      id: 'l11', module: 'm2', short: '1.1 Keresztnevek ENTER-ig',
+      title: '1.1 Feladat — Keresztnevek bekérése ENTER-ig',
+      description: 'Kérj be keresztneveket a terminálon üres ENTER-ig! Minden nevet vigyél át a kapun az EREDMÉNY listába, az [ENTER]-t dobd a Kukába, majd vidd a kész listát az OUTBOX-ba.',
+      mode: 'collect', listName: 'nevek', gateLabel: 'nev != ""', allowInput: true, cyclicInput: true, defaultScaff: 'full',
+      placeholder: 'Keresztnév (üres ENTER = vége)',
+      sample: ['Anna', 'Béla', 'Csaba', ''],
+      pyCode: [
+        'nevek = []',
+        'while True:',
+        '    nev = input("Keresztnév: ")',
+        '    if not nev:  # üres ENTER',
+        '        break',
+        '    nevek.append(nev)',
+        'print(nevek)'
+      ],
+      blankLines: [{ line: 4, tpl: '        ___', ans: 'break' }],
+      blocks: [
+        { id: 'l11_init', code: 'nevek = []', ok: true },
+        { id: 'l11_w', code: 'while True:', ok: true },
+        { id: 'l11_in', code: '    nev = input("Keresztnév: ")', ok: true },
+        { id: 'l11_br', code: '    if nev == "": break', ok: true },
+        { id: 'l11_ap', code: '    nevek.append(nev)', ok: true },
+        { id: 'l11_pr', code: 'print(nevek)', ok: true }
+      ],
+      solutions: [['l11_init', 'l11_w', 'l11_in', 'l11_br', 'l11_ap', 'l11_pr']],
+      quizzes: [
+        {
+          q: 'Miért kell az "if nev == "": break" sor az append() elé?',
+          opts: [
+            'Hogy a kilépést jelző üres "" szöveg ne kerüljön bele a listába',
+            'Mert az append() hibát dob, ha üres szöveget kap paraméterként',
+            'Mert a break utasítás csak a ciklus első sorában működik'
+          ],
+          ans: 0,
+          exp: 'Ha az append() előrébb lenne, egy üres "" elem is bekerülne a nevek listába kilépés előtt.'
+        },
+        {
+          q: 'Miért igaz az "if not nev:" feltétel üres ENTER esetén?',
+          opts: [
+            'Mert az üres "" szöveg logikai értéke False, tagadása így True',
+            'Mert az input() üres ENTER esetén None értéket ad vissza',
+            'Mert a not operátor csak üres szövegeknél ad vissza True-t'
+          ],
+          ans: 0,
+          exp: 'Pythonban az üres string (""), a 0 és az üres lista ([]) hamis (falsy) értékű.'
+        }
+      ]
+    },
+    {
+      id: 'l12', module: 'm2', short: '1.2 Legfeljebb 3 név',
+      title: '1.2 Feladat — Legfeljebb 3 név bekérése',
+      description: 'A 3. név felvétele után azonnal lezárja a bevitelt (nem kér be 4. nevet!), kiírja: „Már nincs lehetőség újabb adat bevitelére.”, majd kiírja a neveket.',
+      mode: 'collect', listName: 'nevek', gateLabel: 'len(nevek) < 3', maxCount: 3, allowInput: true, cyclicInput: true, defaultScaff: 'blank',
+      placeholder: 'Keresztnév (max 3)',
+      sample: ['Anna', 'Béla', 'Csaba', 'Dóra'],
+      pyCode: [
+        'nevek = []',
+        'while len(nevek) < 3:',
+        '    nev = input("Keresztnév: ")',
+        '    if nev == "":',
+        '        break',
+        '    nevek.append(nev)',
+        'if len(nevek) == 3:',
+        '    print("Már nincs lehetőség újabb adat bevitelére.")',
+        'print(nevek)'
+      ],
+      blankLines: [{ line: 1, tpl: 'while len(nevek) < ___:', ans: '3' }],
+      blocks: [
+        { id: 'l12_init', code: 'nevek = []', ok: true },
+        { id: 'l12_w', code: 'while len(nevek) < 3:', ok: true },
+        { id: 'l12_in', code: '    nev = input("Keresztnév: ")', ok: true },
+        { id: 'l12_br', code: '    if nev == "": break', ok: true },
+        { id: 'l12_ap', code: '    nevek.append(nev)', ok: true },
+        { id: 'l12_msg', code: 'if len(nevek) == 3: print("Már nincs lehetőség...")', ok: true },
+        { id: 'l12_pr', code: 'print(nevek)', ok: true },
+        { id: 'l12_bad', code: 'while len(nevek) <= 3:', trap: 'le_3' }
+      ],
+      solutions: [['l12_init', 'l12_w', 'l12_in', 'l12_br', 'l12_ap', 'l12_msg', 'l12_pr']],
+      quizzes: [
+        {
+          q: 'Miért "while len(nevek) < 3:" és nem "<= 3"?',
+          opts: [
+            'Mert 3 elem felvétele után a <= 3 még igaz lenne, és 4. nevet is bekérne',
+            'Mert a len() függvény 0-tól indexeli az elemeket, így 3 elemnél 2-t ad',
+            'Mert a while ciklus feltételében csak szigorú (< vagy >) jel használható'
+          ],
+          ans: 0,
+          exp: 'Ha <= 3 lenne, amikor már 3 név van a listában, még egyszer lefutna a ciklus és 4. nevet kérne.'
+        },
+        {
+          q: 'Megjelenik-e a figyelmeztetés, ha a felhasználó 2 név után üres ENTER-t nyom?',
+          opts: [
+            'Nem, mert a ciklus break-kel lépett ki, és len(nevek) == 2',
+            'Igen, mert a ciklus utáni print() feltétel nélkül lefut',
+            'Igen, mert az üres ENTER is beleszámít a lista hosszába'
+          ],
+          ans: 0,
+          exp: 'Az if len(nevek) == 3: feltétel csak akkor igaz, ha valóban 3 név került a listába.'
+        }
+      ]
+    },
+    {
+      id: 'l21', module: 'm2', short: '2.1 Kis "a" betűs szavak',
+      title: '2.1 Feladat — Kis "a" betűvel kezdődő szavak',
+      description: 'Csak a kis "a" betűvel kezdődő szavakat tárold! A nagy "A" (pl. "Alma") és minden más menjen a Kukába. Üres ENTER előtt soha ne indexelj!',
+      info: 'Működés: adj meg kis "a" betűvel kezdődő szavakat! A többit figyelmen kívül hagyom. Kilépés: üres ENTER.',
+      mode: 'collect', listName: 'szavak', gateLabel: 'szo[0] == "a"', allowInput: true, cyclicInput: true, defaultScaff: 'blank',
+      placeholder: 'Szó (pl. alma, Alma)',
+      sample: ['alma', 'Alma', 'banán', 'asztal', ''],
+      pyCode: [
+        'print("Adj meg kis \'a\' betűs szavakat! ENTER = vége.")',
+        'szavak = []',
+        'while True:',
+        '    szo = input("Szó: ")',
+        '    if not szo:  # IndexError védelem!',
+        '        break',
+        '    if szo[0] == "a":',
+        '        szavak.append(szo)',
+        'print(szavak)'
+      ],
+      blankLines: [{ line: 6, tpl: '    if szo[0] == "___":', ans: 'a' }],
+      blocks: [
+        { id: 'l21_inf', code: 'print("Adj meg kis \'a\' betűs szavakat!")', ok: true },
+        { id: 'l21_init', code: 'szavak = []', ok: true },
+        { id: 'l21_w', code: 'while True:', ok: true },
+        { id: 'l21_in', code: '    szo = input("Szó: ")', ok: true },
+        { id: 'l21_br', code: '    if not szo: break', ok: true },
+        { id: 'l21_if', code: '    if szo[0] == "a": szavak.append(szo)', ok: true },
+        { id: 'l21_pr', code: 'print(szavak)', ok: true }
+      ],
+      solutions: [
+        ['l21_inf', 'l21_init', 'l21_w', 'l21_in', 'l21_br', 'l21_if', 'l21_pr'],
+        ['l21_init', 'l21_inf', 'l21_w', 'l21_in', 'l21_br', 'l21_if', 'l21_pr']
+      ],
+      quizzes: [
+        {
+          q: 'Mi történik valódi Pythonban, ha az üres ENTER ("") esetén lefuttatjuk a szo[0] kifejezést?',
+          opts: [
+            'IndexError: string index out of range hibával leáll a program',
+            'False értéket ad vissza, ezért a ciklus egyszerűen továbbmegy',
+            'Üres stringet ("") ad vissza, amely nem egyenlő "a"-val'
+          ],
+          ans: 0,
+          exp: 'Üres szövegnek nincs 0. karaktere, ezért előbb mindig "if not szo: break" (vagy .startswith) kell.'
+        },
+        {
+          q: 'Miért kerül az "Alma" a Kukába ebben a feladatban?',
+          opts: [
+            'Mert Pythonban a kis- és nagybetűk különböznek ("A" != "a")',
+            'Mert a szo[0] az utolsó karaktert, az "a"-t csak kisbetűvel olvassa',
+            'Mert az input() nagybetűs szavaknál szóközt tesz az elejére'
+          ],
+          ans: 0,
+          exp: 'Az "A" == "a" összehasonlítás hamis (False) Pythonban.'
+        }
+      ]
+    },
+    {
+      id: 'l22', module: 'm2', short: '2.2 Kis "a" és nagy "A"',
+      title: '2.2 Feladat — Kis "a" és nagy "A" betűs szavak',
+      description: 'Alakítsd át úgy a programot, hogy kis "a" ÉS nagy "A" betűvel kezdődő szavakat is elfogadjon!',
+      info: 'Működés: adj meg kis "a" vagy nagy "A" betűvel kezdődő szavakat! Kilépés: üres ENTER.',
+      mode: 'collect', listName: 'szavak', gateLabel: 'a vagy A', allowInput: true, cyclicInput: true, defaultScaff: 'blank',
+      placeholder: 'Szó (pl. alma, Alma)',
+      sample: ['alma', 'Alma', 'banán', 'asztal', 'Autó', ''],
+      pyCode: [
+        'print("Adj meg \'a\' vagy \'A\' betűs szavakat! ENTER = vége.")',
+        'szavak = []',
+        'while True:',
+        '    szo = input("Szó: ")',
+        '    if not szo:',
+        '        break',
+        '    if szo[0] == "a" or szo[0] == "A":',
+        '        szavak.append(szo)',
+        'print(szavak)'
+      ],
+      blankLines: [{ line: 6, tpl: '    if szo[0] == "a" ___ szo[0] == "A":', ans: 'or' }],
+      blocks: [
+        { id: 'l22_inf', code: 'print("Adj meg \'a\' vagy \'A\' betűs szavakat!")', ok: true },
+        { id: 'l22_init', code: 'szavak = []', ok: true },
+        { id: 'l22_w', code: 'while True:', ok: true },
+        { id: 'l22_in', code: '    szo = input("Szó: ")', ok: true },
+        { id: 'l22_br', code: '    if not szo: break', ok: true },
+        { id: 'l22_if', code: '    if szo[0] == "a" or szo[0] == "A": szavak.append(szo)', ok: true },
+        { id: 'l22_pr', code: 'print(szavak)', ok: true },
+        { id: 'l22_bad', code: '    if szo[0] == "a" and szo[0] == "A": szavak.append(szo)', trap: 'and_a_A' }
+      ],
+      solutions: [
+        ['l22_inf', 'l22_init', 'l22_w', 'l22_in', 'l22_br', 'l22_if', 'l22_pr'],
+        ['l22_init', 'l22_inf', 'l22_w', 'l22_in', 'l22_br', 'l22_if', 'l22_pr']
+      ],
+      quizzes: [
+        {
+          q: 'Miért hibás az `szo[0] == "a" and szo[0] == "A"` feltétel?',
+          opts: [
+            'Mert egyetlen karakter nem lehet egyszerre kis "a" és nagy "A" is',
+            'Mert az and operátor csak számok összehasonlítására használható',
+            'Mert ilyenkor mindkét szót kétszer fűzi hozzá a listához'
+          ],
+          ans: 0,
+          exp: 'VAGY (or) kapcsolat kell, hiszen elég, ha a kettő közül az egyik igaz.'
+        },
+        {
+          q: 'Melyik rövidebb forma helyettesíti az `or`-os vizsgálatot?',
+          opts: [
+            'szo.lower().startswith("a")',
+            'szo.upper() == "a"',
+            'szo[0] == "aA"'
+          ],
+          ans: 0,
+          exp: 'A .lower() kisbetűsíti a szöveget, így elég egyszer "a"-ra vizsgálni a kezdőbetűt.'
+        }
+      ]
+    },
+    {
+      id: 'l3', module: 'm2', short: '3. 10 véletlen [0;50], %4',
+      title: '3. Feladat — 10 véletlenszám [0; 50], 4-gyel oszthatók',
+      description: 'Generálj 10 db számot [0; 50] intervallumon; csak a 4-gyel oszthatóakat (a 0 is!) gyűjtsd listába, a végén jelenítsd meg a listát és az elemszámát (len)!',
+      mode: 'collect', listName: 'szamok', gateLabel: '% 4 == 0', isRandom: true, randType: 'l3', defaultScaff: 'blank',
+      sample: [0, 4, 15, 20, 33, 40, 7, 48, 50, 12],
+      presets: [
+        { label: '0 találat', data: [1, 2, 3, 5, 6, 7, 9, 10, 11, 13] },
+        { label: 'Mind %4', data: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36] },
+        { label: 'Határértékek', data: [0, 1, 3, 4, 47, 48, 49, 50, 2, 44] }
+      ],
+      pyCode: [
+        'import random',
+        'szamok = []',
+        'for _ in range(10):',
+        '    n = random.randint(0, 50)',
+        '    if n % 4 == 0:',
+        '        szamok.append(n)',
+        'print(szamok)',
+        'print("Elemszám:", len(szamok))'
+      ],
+      blankLines: [{ line: 4, tpl: '    if n % ___ == 0:', ans: '4' }],
+      blocks: [
+        { id: 'l3_init', code: 'szamok = []', ok: true },
+        { id: 'l3_for', code: 'for _ in range(10): n = random.randint(0, 50)', ok: true },
+        { id: 'l3_if', code: '    if n % 4 == 0: szamok.append(n)', ok: true },
+        { id: 'l3_pr', code: 'print(szamok, len(szamok))', ok: true }
+      ],
+      solutions: [['l3_init', 'l3_for', 'l3_if', 'l3_pr']],
+      quizzes: [
+        {
+          q: 'Bekerül-e a 0 a 4-gyel osztható számok listájába?',
+          opts: [
+            'Igen, mert 0 % 4 == 0 (a maradék pontosan nulla)',
+            'Nem, mert a 0-t Pythonban nem lehet maradékosan osztani',
+            'Nem, mert a 0 logikai értéke False, így az if kihagyja'
+          ],
+          ans: 0,
+          exp: 'A 0 maradéka 4-gyel osztva pontosan 0, tehát osztható 4-gyel.'
+        },
+        {
+          q: 'Beleérti-e az 50-et a random.randint(0, 50) függvény?',
+          opts: [
+            'Igen, a randint(a, b) mindkét végpontot beleérti',
+            'Nem, a range()-hez hasonlóan csak 49-ig sorsol',
+            'Csak a felső határt (50) érti bele, a 0-t nem'
+          ],
+          ans: 0,
+          exp: 'A range()-dzsel ellentétben a randint(a, b) mindkét határt zártan kezeli.'
+        }
+      ]
+    },
+
+    // ---- 3. MODUL: Szövegek és listák (3) ----
+    {
+      id: 's11', module: 'm3', short: '1.1 Mondatfajta (1 db)',
+      title: '1.1 Feladat — Mondat fajtája (mondatvégi jel)',
+      description: 'A mondatvégi írásjel (. ? ! ?! ...) alapján döntsd el a mondat fajtáját! Legalább 1 valódi, nem-üres mondatot elemezz ki a teljesítéshez.',
+      info: 'Szöveg és lista kapcsolata: a string is indexelhető (mondat[-1] az utolsó karakter, mint egy listánál), de a listával ellentétben nem módosítható helyben (immutable) — ezért a .strip() is új szöveget ad vissza!',
+      warn: 'Diagnosztika: a szóközöket ␣ jellel mutatjuk. .strip() nélkül "Szia!␣" utolsó karaktere "␣" lenne!',
+      mode: 'stream', listName: null, gateLabel: '. ? ! elemző', allowInput: true, cyclicInput: false, defaultScaff: 'full',
+      placeholder: 'Mondat (. ? ! ?! ...)',
+      sample: ['Szia! '],
+      presets: [
+        { label: 'Holnap esik.', data: ['Holnap esik.'] },
+        { label: 'Hány óra?', data: ['Hány óra?'] },
+        { label: 'De szép!', data: ['De szép!'] },
+        { label: 'Szia!␣', data: ['Szia! '] },
+        { label: 'Szia', data: ['Szia'] },
+        { label: 'Tényleg?!', data: ['Tényleg?!'] },
+        { label: 'Talán...', data: ['Talán...'] }
+      ],
+      pyCode: [
+        'mondat = input("Mondat: ").strip()',
+        'if not mondat:  # IndexError védelem!',
+        '    print("Üres bemenet.")',
+        'elif mondat.endswith(("?!", "!?")):',
+        '    print("kérdő-felkiáltó (vegyes)")',
+        'elif mondat.endswith("..."):',
+        '    print("hárompont (befejezetlen)")',
+        'elif mondat[-1] == ".":',
+        '    print("kijelentő")',
+        'elif mondat[-1] == "?":',
+        '    print("kérdő")',
+        'elif mondat[-1] == "!":',
+        '    print("felkiáltó / felszólító / óhajtó")',
+        'else:',
+        '    print("hiányzó vagy ismeretlen mondatvégi jel")'
+      ],
+      blankLines: [{ line: 0, tpl: 'mondat = input("Mondat: ").___()', ans: 'strip' }],
+      blocks: [
+        { id: 's11_in', code: 'mondat = input("Mondat: ").strip()', ok: true },
+        { id: 's11_chk', code: 'if not mondat: print("Üres bemenet.")', ok: true },
+        { id: 's11_el', code: 'elif mondat[-1] in ".?!": print(fajta)', ok: true },
+        { id: 's11_bad', code: 'mondat = input("Mondat: ")', trap: 'no_strip' }
+      ],
+      solutions: [['s11_in', 's11_chk', 's11_el']],
+      quizzes: [
+        {
+          q: 'Mi a "Szia! "[-1] értéke .strip() nélkül?',
+          opts: [
+            '" " (a záró szóköz karakter)',
+            '"!" (a felkiáltójel, mert a Python figyelmen kívül hagyja a szóközt)',
+            'IndexError, mert a szóköz nem indexelhető'
+          ],
+          ans: 0,
+          exp: 'A szóköz is teljes értékű karakter, ezért .strip() nélkül az lesz az utolsó elem.'
+        },
+        {
+          q: 'Miért kell a `mondat.endswith(("?!", "!?"))` ágnak a `mondat[-1] == "!"` ELŐTT állnia?',
+          opts: [
+            'Mert különben a "Tényleg?!" a sima "!" ágba esne előbb',
+            'Mert az endswith() csak az if lánc első elif ágában használható',
+            'Mert a negatív indexelés [-1] után már nem lehet metódust hívni'
+          ],
+          ans: 0,
+          exp: 'Az if/elif láncban az első igaz ág fut le, ezért a 2 karakteres végződést előbb kell vizsgálni.'
+        }
+      ]
+    },
+    {
+      id: 's12', module: 'm3', short: '1.2 Mondatok ENTER-ig',
+      title: '1.2 Feladat — Mondatok vizsgálata ENTER-ig',
+      description: 'Kérj be újabb és újabb mondatokat üres ENTER-ig, és minden egyes alkalommal állapítsd meg és írd ki a mondat fajtáját! Legalább 1 valódi mondatot elemezz ki kilépés előtt.',
+      mode: 'stream', listName: null, gateLabel: '. ? ! elemző', allowInput: true, cyclicInput: true, defaultScaff: 'blank',
+      placeholder: 'Mondat (üres ENTER = vége)',
+      sample: ['Holnap esik.', 'Hány óra?', 'Szia! ', ''],
+      pyCode: [
+        'while True:',
+        '    mondat = input("Mondat: ").strip()',
+        '    if not mondat:',
+        '        break',
+        '    if mondat.endswith(("?!", "!?")): print("kérdő-felkiáltó (vegyes)")',
+        '    elif mondat.endswith("..."): print("hárompont (befejezetlen)")',
+        '    elif mondat[-1] == ".": print("kijelentő")',
+        '    elif mondat[-1] == "?": print("kérdő")',
+        '    elif mondat[-1] == "!": print("felkiáltó / felszólító / óhajtó")',
+        '    else: print("hiányzó vagy ismeretlen mondatvégi jel")'
+      ],
+      blankLines: [{ line: 3, tpl: '        ___', ans: 'break' }],
+      blocks: [
+        { id: 's12_w', code: 'while True:', ok: true },
+        { id: 's12_in', code: '    mondat = input("Mondat: ").strip()', ok: true },
+        { id: 's12_br', code: '    if not mondat: break', ok: true },
+        { id: 's12_pr', code: '    print(fajta)', ok: true }
+      ],
+      solutions: [['s12_w', 's12_in', 's12_br', 's12_pr']],
+      quizzes: [
+        {
+          q: 'Melyik utasítás lép ki a while True ciklusból üres ENTER esetén?',
+          opts: [
+            'break',
+            'continue',
+            'pass'
+          ],
+          ans: 0,
+          exp: 'A break azonnal megszakítja a ciklus futását, míg a continue csak a következő körre ugrana.'
+        },
+        {
+          q: 'Mi történik, ha a felhasználó csak 3 szóközt ("   ") üt be?',
+          opts: [
+            'A .strip() üressé ("") teszi, így az if not mondat igaz lesz és kilép',
+            'A 3 szóköz hossza 3, ezért a ciklus tovább fut és hibás mondatnak jelzi',
+            'A .strip() csak az 1 darab szóközt távolítja el'
+          ],
+          ans: 0,
+          exp: 'A "   ".strip() eredménye "", amire az if not mondat igaz lesz, így a ciklus kilép.'
+        }
+      ]
+    },
+    {
+      id: 's13', module: 'm3', short: '1.3 Szavak listában (.split)',
+      title: '1.3 Feladat — Mondat szavai listában (.split())',
+      description: 'A mondatot a .split() metódus szóközök mentén listává bontja! Járd be a keletkezett FORRÁS LISTÁT, és gyűjtsd az eredmeny listába a legalább 5 karakter hosszú szavakat!',
+      info: 'mondat = "A Python lista nagyon hasznos eszköz" → szavak = mondat.split() → ["A", "Python", "lista", "nagyon", "hasznos", "eszköz"]',
+      mode: 'collect', sourceList: true, listName: 'eredmeny', gateLabel: 'len(szo) >= 5', defaultScaff: 'blank',
+      sample: ['A', 'Python', 'lista', 'nagyon', 'hasznos', 'eszköz'],
+      pyCode: [
+        'mondat = "A Python lista nagyon hasznos eszköz"',
+        'szavak = mondat.split()',
+        'eredmeny = []',
+        'for szo in szavak:',
+        '    if len(szo) >= 5:',
+        '        eredmeny.append(szo)',
+        'print(eredmeny)'
+      ],
+      blankLines: [
+        { line: 1, tpl: 'szavak = mondat.___()', ans: 'split' },
+        { line: 4, tpl: '    if len(szo) >= ___:', ans: '5' }
+      ],
+      blocks: [
+        { id: 's13_sp', code: 'szavak = mondat.split()', ok: true },
+        { id: 's13_init', code: 'eredmeny = []', ok: true },
+        { id: 's13_for', code: 'for szo in szavak:', ok: true },
+        { id: 's13_if', code: '    if len(szo) >= 5:', ok: true },
+        { id: 's13_app', code: '        eredmeny.append(szo)', ok: true },
+        { id: 's13_pr', code: 'print(eredmeny)', ok: true },
+        { id: 's13_bad', code: '    if len(szo) > 5:', trap: 'gt_5' }
+      ],
+      solutions: [['s13_sp', 's13_init', 's13_for', 's13_if', 's13_app', 's13_pr']],
+      quizzes: [
+        {
+          q: 'Milyen típust ad vissza a mondat.split() metódus?',
+          opts: [
+            'Egy listát (list), amelynek elemei a mondat szavai (str)',
+            'Egyetlen új szöveget (str), szóközök nélkül összefűzve',
+            'A mondatban található szavak darabszámát (int)'
+          ],
+          ans: 0,
+          exp: 'A .split() szövegből listát készít, a .join() pedig ennek a fordítottja (listából szöveget).'
+        },
+        {
+          q: 'Mi a különbség a len(szo) >= 5 és a len(szo) > 5 között a "lista" szónál?',
+          opts: [
+            'A "lista" 5 betűs, így csak a >= 5 fogadja el, a > 5 kizárja',
+            'Mindkettő elfogadja, mert a Python 1-től számolja a hosszát',
+            'Egyik sem fogadja el, mert a szóközök is beleszámítanak'
+          ],
+          ans: 0,
+          exp: 'A "lista" hossza pontosan 5, ezért a „legalább 5” feltételhez >= 5 kell.'
+        }
+      ]
+    },
+
+    // ---- 4. MODUL: Listák metódusai (6) ----
+    {
+      id: 'm11', module: 'm4', short: '1.1 Szín keresése (in)',
+      title: '1.1 Feladat — Szín keresése a listában (in)',
+      description: 'Ellenőrizd, hogy a megadott szín szerepel-e a szinek listában! Saját színt is beküldhetsz a terminálon. Tájékoztasd a felhasználót, majd írd ki vesszővel elválasztva a lista tartalmát.',
+      mode: 'inspect_bundle', listName: 'szinek', initialList: ['piros', 'kék', 'zöld', 'sárga', 'kék'],
+      gateLabel: 'szin in szinek', allowInput: true, cyclicInput: false, noEmptyEnter: true, defaultScaff: 'full',
+      placeholder: 'Szín (pl. kék vagy fekete)',
+      sample: ['kék'],
+      pyCode: [
+        'szinek = ["piros", "kék", "zöld", "sárga", "kék"]',
+        'szin = input("Adj meg egy színt: ")',
+        'if szin in szinek:',
+        '    print("A megadott szín szerepel a listában.")',
+        'else:',
+        '    print("A megadott szín nem szerepel a listában.")',
+        'print(", ".join(szinek))'
+      ],
+      blankLines: [{ line: 2, tpl: 'if szin ___ szinek:', ans: 'in' }],
+      blocks: [
+        { id: 'm11_in', code: 'szin = input("Adj meg egy színt: ")', ok: true },
+        { id: 'm11_chk', code: 'if szin in szinek: print("...szerepel...")', ok: true },
+        { id: 'm11_pr', code: 'print(", ".join(szinek))', ok: true }
+      ],
+      solutions: [['m11_in', 'm11_chk', 'm11_pr']],
+      quizzes: [
+        {
+          q: 'Mit ad vissza a ", ".join(szinek) kifejezés?',
+          opts: [
+            'Egyetlen szöveget (str), az elemeket vesszővel és szóközzel összefűzve',
+            'Egy új listát, amelyben minden elem végére vessző kerül',
+            'None értéket, mert helyben alakítja át a szinek listát'
+          ],
+          ans: 0,
+          exp: 'A join() összefűzi a lista szöveges elemeit a megadott elválasztóval egyetlen új stringgé.'
+        },
+        {
+          q: 'Módosítja-e a szinek listát a `szin in szinek` vizsgálat?',
+          opts: [
+            'Nem, csak olvas és logikai (True/False) értéket ad vissza',
+            'Igen, a megtalált elemet a lista elejére mozgatja',
+            'Igen, törli a duplikált előfordulásokat'
+          ],
+          ans: 0,
+          exp: 'Az in operátor tisztán lekérdező művelet, nem változtat a listán.'
+        }
+      ]
+    },
+    {
+      id: 'm12', module: 'm4', short: '1.2 Szín számlálása (.count)',
+      title: '1.2 Feladat — Szín számlálása (.count())',
+      description: 'Írd ki, pontosan hányszor szerepel a szín a listában! Ha nincs benne: pontosan „A megadott szín nem szerepel a listában.” jelenjen meg.',
+      mode: 'inspect_bundle', listName: 'szinek', initialList: ['piros', 'kék', 'zöld', 'kék', 'sárga'],
+      gateLabel: 'szinek.count(szin)', allowInput: true, cyclicInput: false, noEmptyEnter: true, defaultScaff: 'blank',
+      placeholder: 'Szín (pl. kék vagy lila)',
+      sample: ['kék'],
+      pyCode: [
+        'szinek = ["piros", "kék", "zöld", "kék", "sárga"]',
+        'szin = input("Adj meg egy színt: ")',
+        'db = szinek.count(szin)',
+        'if db == 0:',
+        '    print("A megadott szín nem szerepel a listában.")',
+        'else:',
+        '    print(f"A megadott szín {db} alkalommal szerepel a listában.")',
+        'print(", ".join(szinek))'
+      ],
+      blankLines: [{ line: 2, tpl: 'db = szinek.___(szin)', ans: 'count' }],
+      blocks: [
+        { id: 'm12_in', code: 'szin = input("Adj meg egy színt: ")', ok: true },
+        { id: 'm12_cnt', code: 'db = szinek.count(szin)', ok: true },
+        { id: 'm12_if', code: 'if db == 0: print("...nem szerepel...")', ok: true },
+        { id: 'm12_pr', code: 'print(", ".join(szinek))', ok: true }
+      ],
+      solutions: [['m12_in', 'm12_cnt', 'm12_if', 'm12_pr']],
+      quizzes: [
+        {
+          q: 'Milyen típussal tér vissza a szinek.count(szin)?',
+          opts: [
+            'int (egész szám, az előfordulások száma)',
+            'None (helyben módosító listametódus)',
+            'bool (True, ha szerepel, különben False)'
+          ],
+          ans: 0,
+          exp: 'A .count() nem módosítja a listát, hanem visszaadja az előfordulások számát (int).'
+        },
+        {
+          q: 'Mit ad vissza a szinek.count("lila"), ha a "lila" nincs a listában?',
+          opts: [
+            '0-t ad vissza, hiba dobása nélkül',
+            'ValueError hibát dob, mint a .remove() vagy az .index()',
+            'None értéket ad vissza'
+          ],
+          ans: 0,
+          exp: 'A .count() biztonságos: hiányzó elemnél egyszerűen 0-t ad vissza.'
+        }
+      ]
+    },
+    {
+      id: 'm13', module: 'm4', short: '1.3 Kiértékelés -> .append',
+      title: '1.3 Feladat — Kiértékelés, majd .append() és kiírás',
+      description: 'SZIGORÚ SORREND: 1) előbb számlálás (.count()) és kiértékelés, 2) csak UTÁNA felvétel a listába (.append()), 3) végül a bővített lista kiírása vesszővel elválasztva!',
+      mode: 'append_then_print', listName: 'szinek', initialList: ['piros', 'kék', 'zöld', 'kék', 'sárga'],
+      gateLabel: 'count → append', allowInput: true, cyclicInput: false, noEmptyEnter: true, defaultScaff: 'blank',
+      placeholder: 'Új vagy létező szín',
+      sample: ['kék'],
+      pyCode: [
+        'szinek = ["piros", "kék", "zöld", "kék", "sárga"]',
+        'szin = input("Adj meg egy színt: ")',
+        'db = szinek.count(szin)',
+        'if db == 0:',
+        '    print("A megadott szín nem szerepel a listában.")',
+        'else:',
+        '    print(f"A megadott szín {db} alkalommal szerepel a listában.")',
+        'szinek.append(szin)  # kiértékelés UTÁN!',
+        'print(", ".join(szinek))'
+      ],
+      blankLines: [{ line: 7, tpl: 'szinek.___(szin)', ans: 'append' }],
+      blocks: [
+        { id: 'm13_in', code: 'szin = input("Adj meg egy színt: ")', ok: true },
+        { id: 'm13_cnt', code: 'db = szinek.count(szin)', ok: true },
+        { id: 'm13_app', code: 'szinek.append(szin)', ok: true },
+        { id: 'm13_pr', code: 'print(", ".join(szinek))', ok: true }
+      ],
+      solutions: [['m13_in', 'm13_cnt', 'm13_app', 'm13_pr']],
+      quizzes: [
+        {
+          q: 'Miért romlik el a program, ha a szinek.append(szin) a .count(szin) elé kerül?',
+          opts: [
+            'Mert a darabszám 1-gyel több lenne, és sosem lenne 0 találat',
+            'Mert a .count() nem működik újonnan hozzáfűzött elemekre',
+            'Mert a szinek.append(szin) törli a korábbi előfordulásokat'
+          ],
+          ans: 0,
+          exp: 'A felvétel után a keresett szín már biztosan benne lenne a listában, így a számolás elcsúszna.'
+        },
+        {
+          q: 'Hány eleme lesz a szinek listának a futás végén, ha eredetileg 5 eleme volt?',
+          opts: [
+            '6, mert az .append() mindig hozzáfűzi az új elemet a végére',
+            '5, ha a megadott szín már korábban is szerepelt a listában',
+            '7, mert a print() is hozzáad egy üres elemet'
+          ],
+          ans: 0,
+          exp: 'A Python lista engedi a duplikátumokat, így az .append(szin) mindig 1-gyel növeli a hosszt.'
+        }
+      ]
+    },
+    {
+      id: 'm2', module: 'm4', short: '2. [1;3] összes törlése',
+      title: '2. Feladat — 10 véletlen [1; 3], összes törlése',
+      description: 'Generálj 10 számot [1; 3] intervallumon (garantált szomszédos duplikátummal!). Töröld a megadott szám MINDEN előfordulását a while cel in szamok: szamok.remove(cel) ciklussal.',
+      warn: 'Kezdőcsapda: a lista.remove(x) csak az ELSŐ találatot törli, a for-ciklusos törlés pedig átugorja a szomszédos duplikátumot! Próbáld ki a Blokképítőben is!',
+      mode: 'delete_target', listName: 'szamok', isRandom: true, randType: 'm2',
+      gateLabel: 'while x in list', allowInput: true, cyclicInput: false, noEmptyEnter: true, defaultScaff: 'blank',
+      placeholder: 'Törlendő szám: 1, 2 vagy 3',
+      sample: [2],
+      presets: [
+        { label: 'Szomszédos dupla', list: [1, 2, 2, 3, 2, 1, 2, 2, 3, 1], data: [2] },
+        { label: 'Mind egyforma', list: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2], data: [2] },
+        { label: 'Nincs találat', list: [1, 3, 1, 3, 1, 3, 1, 3, 1, 3], data: [2] }
+      ],
+      pyCode: [
+        'import random',
+        'szamok = []',
+        'for _ in range(10):',
+        '    szamok.append(random.randint(1, 3))',
+        'print("Eredeti lista:", szamok)',
+        'bemenet = input("Törlendő (1-3): ")',
+        'if not bemenet.isdigit() or not (1 <= int(bemenet) <= 3):',
+        '    print("Érvénytelen szám! (1, 2 vagy 3 kell)")',
+        'else:',
+        '    cel = int(bemenet)',
+        '    while cel in szamok:',
+        '        szamok.remove(cel)',
+        '    print(szamok)'
+      ],
+      pyCodePythonic: [
+        'import random',
+        'szamok = [random.randint(1, 3) for _ in range(10)]',
+        'print("Eredeti lista:", szamok)',
+        'bemenet = input("Törlendő (1-3): ")',
+        'if bemenet.isdigit() and 1 <= int(bemenet) <= 3:',
+        '    cel = int(bemenet)',
+        '    szamok = [x for x in szamok if x != cel]',
+        '    print(szamok)'
+      ],
+      blankLines: [{ line: 10, tpl: '    ___ cel in szamok:', ans: 'while' }],
+      blocks: [
+        { id: 'm2_in', code: 'cel = int(input("Törlendő (1-3): "))', ok: true },
+        { id: 'm2_w', code: 'while cel in szamok:', ok: true },
+        { id: 'm2_rm', code: '    szamok.remove(cel)', ok: true },
+        { id: 'm2_pr', code: 'print(szamok)', ok: true },
+        { id: 'm2_bad1', code: 'szamok.remove(cel)', trap: 'single_remove' },
+        { id: 'm2_bad2', code: 'for x in szamok: if x == cel: szamok.remove(x)', trap: 'for_remove' }
+      ],
+      solutions: [['m2_in', 'm2_w', 'm2_rm', 'm2_pr']],
+      quizzes: [
+        {
+          q: 'Miért biztonságos a `while cel in szamok: szamok.remove(cel)` ciklus?',
+          opts: [
+            'Mert minden körben elölről keresi a következő találatot, index-elcsúszás nélkül',
+            'Mert a while ciklus egyszerre, párhuzamosan törli az összes elemet',
+            'Mert a remove() a while ciklusban automatikusan az összes találatot törli'
+          ],
+          ans: 0,
+          exp: 'A while nem használ belső indexmutatót, ezért sosem ugrik át szomszédos duplikátumot.'
+        },
+        {
+          q: 'Mi történik, ha a `for x in szamok:` ciklusban töröljük a `2`-t a `[1, 2, 2, 3]` listából?',
+          opts: [
+            'Az első 2 törlésekor a második 2 balra csúszik az 1-es indexre, és a ciklus átugorja',
+            'Mindkét 2-es törlődik, mert a for-ciklus visszalép az indexszel',
+            'RuntimeError hibával leáll a program a lista módosítása miatt'
+          ],
+          ans: 0,
+          exp: 'A belső index 1-ről 2-re lép, miközben a második 2 az 1-es indexre csúszott, így kimarad.'
+        }
+      ]
+    },
+    {
+      id: 'm3', module: 'm4', short: '3. Egyedi betűk rendezve',
+      title: '3. Feladat — Egyedi betűk gyűjtése, rendezve',
+      description: 'Kérj be 1-1 betűt ENTER-ig! Kis-/nagybetűt ne különböztess meg az ellenőrzésnél, de eredeti formában tárold. Ismétlődésnél: „Ezt a betűt már rögzítettem.” Minden lépés után írja ki rendezve (elöl nagybetűk, utána kisbetűk).',
+      info: 'Tudtad? A Python alap sorted() Unicode-kódsorrend szerint rendez (A-Z: 65–90, a-z: 97–122), ezért a magyar ékezetes betűk (Á, É, ő, ű) a "Z"/"z" után kerülnek! Kapcsold át lent a Magyar ábécé módra, és figyeld a Python-tükröt is!',
+      mode: 'collect', listName: 'betuk', gateLabel: 'egyedi betű', allowInput: true, cyclicInput: true, defaultScaff: 'blank',
+      placeholder: '1 betű (üres ENTER = vége)',
+      sample: ['b', 'A', 'a', 'Á', 'c', 'B', ''],
+      pyCode: [
+        'betuk = []',
+        'while True:',
+        '    b = input("Betű: ")',
+        '    if not b:',
+        '        break',
+        '    if len(b) != 1 or not b.isalpha():',
+        '        print("Csak 1 betűt adj meg!")',
+        '        continue',
+        '    van_mar = False',
+        '    for x in betuk:',
+        '        if x.lower() == b.lower():',
+        '            van_mar = True',
+        '    if van_mar:',
+        '        print("Ezt a betűt már rögzítettem.")',
+        '    else:',
+        '        betuk.append(b)',
+        '    nagy, kis = [], []',
+        '    for x in betuk:',
+        '        if x.isupper(): nagy.append(x)',
+        '        else: kis.append(x)',
+        '    print(sorted(nagy) + sorted(kis))'
+      ],
+      pyCodeHu: [
+        'ABECE = "aábcdeéfghiíjklmnoóöőpqrstuúüűvwxyz"',
+        'betuk = []',
+        'while True:',
+        '    b = input("Betű: ")',
+        '    if not b:',
+        '        break',
+        '    if len(b) != 1 or not b.isalpha():',
+        '        print("Csak 1 betűt adj meg!")',
+        '        continue',
+        '    van_mar = False',
+        '    for x in betuk:',
+        '        if x.lower() == b.lower():',
+        '            van_mar = True',
+        '    if van_mar:',
+        '        print("Ezt a betűt már rögzítettem.")',
+        '    else:',
+        '        betuk.append(b)',
+        '    nagy = sorted([x for x in betuk if x.isupper()], key=lambda c: ABECE.find(c.lower()))',
+        '    kis = sorted([x for x in betuk if x.islower()], key=lambda c: ABECE.find(c))',
+        '    print(nagy + kis)'
+      ],
+      pyCodePythonic: [
+        'betuk = []',
+        'while True:',
+        '    b = input("Betű: ")',
+        '    if not b: break',
+        '    if len(b) != 1 or not b.isalpha():',
+        '        print("Csak 1 betűt adj meg!")',
+        '        continue',
+        '    if any(x.lower() == b.lower() for x in betuk):',
+        '        print("Ezt a betűt már rögzítettem.")',
+        '    else:',
+        '        betuk.append(b)',
+        '    nagy = sorted([x for x in betuk if x.isupper()])',
+        '    kis = sorted([x for x in betuk if x.islower()])',
+        '    print(nagy + kis)'
+      ],
+      blankLines: [
+        { line: 10, tpl: '        if x.___() == b.lower():', ans: 'lower' },
+        { line: 15, tpl: '        betuk.___(b)', ans: 'append' },
+        { line: 20, tpl: '    print(___(nagy) + sorted(kis))', ans: 'sorted' }
+      ],
+      blocks: [
+        { id: 'm3_init', code: 'betuk = []', ok: true },
+        { id: 'm3_w', code: 'while True:', ok: true },
+        { id: 'm3_in', code: '    b = input("Betű: ")', ok: true },
+        { id: 'm3_br', code: '    if not b: break', ok: true },
+        { id: 'm3_dup', code: '    if van_mar: print("Ezt a betűt már rögzítettem.")', ok: true },
+        { id: 'm3_app', code: '    else: betuk.append(b)', ok: true },
+        { id: 'm3_pr', code: '    print(sorted(nagy) + sorted(kis))', ok: true }
+      ],
+      solutions: [['m3_init', 'm3_w', 'm3_in', 'm3_br', 'm3_dup', 'm3_app', 'm3_pr']],
+      quizzes: [
+        {
+          q: 'Miért kerül az "Á" a "Z" után a Python alap sorted() függvényével?',
+          opts: [
+            'Mert a Unicode kódja (193) nagyobb, mint a "Z" kódja (90)',
+            'Mert a sorted() az ékezetes karaktereket a kisbetűk közé sorolja',
+            'Mert a lista elemei szövegek, nem karakterek'
+          ],
+          ans: 0,
+          exp: 'Az ASCII/Unicode táblázatban az ékezetes betűk 127 felett helyezkednek el, így a Z után állnak.'
+        },
+        {
+          q: 'Miért fontos a `len(b) != 1 or not b.isalpha()` ellenőrzés?',
+          opts: [
+            'Hogy számjegyek, írásjelek és többkarakteres szövegek ne kerüljenek a listába',
+            'Mert az isalpha() csak akkor működik, ha a szöveg 1 karakteres',
+            'Mert a sorted() hibát dob, ha egy string hosszabb 1 karakternél'
+          ],
+          ans: 0,
+          exp: 'Így garantálható, hogy kizárólag 1 db valódi betű kerüljön feldolgozásra.'
+        }
+      ]
+    },
+    {
+      id: 'm4', module: 'm4', short: '4. .sort() vs sorted()',
+      title: '4. Feladat — Helyben rendezés (.sort()) vs. új lista (sorted())',
+      description: 'Vedd fel a FORRÁS LISTA (pontok) elemeit, és gyűjtsd őket rendezve az EREDMÉNY (uj_lista) helyre! Figyeld meg: a sorted(pontok) új listát ad vissza (az eredeti érintetlen marad), míg a pontok.sort() helyben módosít és None-t ad vissza!',
+      info: 'Összehasonlítás: uj = sorted(pontok) → uj rendezett, pontok változatlan. | x = pontok.sort() → pontok rendezett, x == None!',
+      mode: 'collect', sourceList: true, sortOnInsert: true, listName: 'uj_lista', gateLabel: 'sorted(pontok)', defaultScaff: 'blank',
+      sample: [42, 15, 88, 7, 31],
+      pyCode: [
+        'pontok = [42, 15, 88, 7, 31]',
+        'uj_lista = sorted(pontok)  # új lista, pontok változatlan!',
+        'print("Eredeti:", pontok)',
+        'print("Rendezett:", uj_lista)',
+        '# Összehasonlításképp:',
+        '# eredmeny = pontok.sort()  # helyben rendez, eredmeny == None!'
+      ],
+      blankLines: [{ line: 1, tpl: 'uj_lista = ___(pontok)', ans: 'sorted' }],
+      blocks: [
+        { id: 'm4_init', code: 'pontok = [42, 15, 88, 7, 31]', ok: true },
+        { id: 'm4_srt', code: 'uj_lista = sorted(pontok)', ok: true },
+        { id: 'm4_pr', code: 'print(uj_lista)', ok: true },
+        { id: 'm4_bad', code: 'uj_lista = pontok.sort()', trap: 'sort_returns_none' }
+      ],
+      solutions: [['m4_init', 'm4_srt', 'm4_pr']],
+      quizzes: [
+        {
+          q: 'Mi lesz az `uj` változó értéke a `uj = pontok.sort()` sor után?',
+          opts: [
+            'None, mert a .sort() helyben módosítja a pontok listát',
+            'A rendezett lista másolata, miközben pontok változatlan marad',
+            'True, ha sikerült a rendezés'
+          ],
+          ans: 0,
+          exp: 'A .sort() helyben (in-place) rendezi a listát és None-nal tér vissza.'
+        },
+        {
+          q: 'Mikor érdemes a sorted(pontok) függvényt választani a pontok.sort() helyett?',
+          opts: [
+            'Amikor az eredeti pontok sorrendjét is meg szeretnénk őrizni',
+            'Amikor a listában számok vannak, mert a .sort() csak szövegekre működik',
+            'Amikor csökkenő sorrendbe szeretnénk rendezni'
+          ],
+          ans: 0,
+          exp: 'A sorted() új rendezett listát hoz létre, így az eredeti lista érintetlen marad.'
+        }
+      ]
+    }
+  ];
+
+  const fix = (id, map, sol) => {
+    const t = BUILTIN_TASKS.find(x => x.id === id), L = (a, b) => t.pyCode.slice(a, b).join('\n');
+    for (const [bid, r] of Object.entries(map)) {
+      const code = typeof r === 'string' ? r : L(...r), old = t.blocks.find(b => b.id === bid);
+      if (old) old.code = code; else t.blocks.push({ id: bid, code, ok: true });
+    }
+    if (sol) t.solutions = [sol.split(' ').map(x => id + '_' + x)];
+  };
+  fix('b21', { b21_for: [0, 2] });
+  fix('b22', { b22_for: 'szavak = ["ajtó", "tojás", "Ottó", "Tamás", "tép", "Tesla", "alma", "python"]\nfor szo in szavak:' });
+  fix('b3', { b3_for: [0, 2] });
+  fix('s13', { s13_sp: [0, 2] });
+  fix('l3', { l3_imp: 'import random', l3_for: 'for _ in range(10):', l3_n: '    n = random.randint(0, 50)' }, 'imp init for n if pr');
+  fix('s11', { s11_el: [3] });
+  fix('s12', { s12_pr: [4] });
+  fix('m11', { m11_in: [0, 2], m11_chk: [2, 6] });
+  fix('m12', { m12_in: [0, 2], m12_if: [3, 7] });
+  fix('m13', { m13_in: [0, 2], m13_cnt: [2, 7] });
+  fix('m2', { m2_in: [0, 10], m2_w: [10, 11], m2_rm: [11, 12], m2_pr: [12] });
+  fix('m3', { m3_br: [3, 8], m3_dup: [8, 14], m3_app: [14, 16], m3_pr: [16] });
+
+  /* =====================================================================
+   * 3. KÖZPONTI ÁLLAPOTGÉP ÉS PERZISZTENS TÁROLÓ
+   * ===================================================================== */
+  let persist = { schemaVersion: SCHEMA_VERSION, progress: {}, quizDone: {}, quizProgress: {}, customTasks: [], assisted: {} };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        persist.progress = parsed.progress || {};
+        persist.assisted = parsed.assisted || {};
+        persist.quizDone = parsed.quizDone || {};
+        persist.quizProgress = parsed.quizProgress || {};
+        persist.customTasks = Array.isArray(parsed.customTasks) ? parsed.customTasks : [];
+      }
+    }
+  } catch (_) {}
+
+  function savePersist() {
+    try {
+      persist.schemaVersion = SCHEMA_VERSION;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(persist));
+    } catch (_) {}
+  }
+  function allTasks() { return [...BUILTIN_TASKS, ...persist.customTasks]; }
+
+  const state = {
+    taskId: 'b1',
+    viewMode: 'manual',
+    scaffMode: 'full',
+    pythonicMode: false,
+    sortMode: 'py',
+    floorRing: false, // Alapértelmezettként KIKAPCSOLVA!
+    get assistedUsed() { return !!persist.assisted[this.taskId]; },
+    set assistedUsed(v) { if (v) { persist.assisted[this.taskId] = true; savePersist(); } },
+    phase: 'active',
+    loopEnded: false,
+    bundleReady: false,
+    b1SampleDone: false,
+    l12LimitMsgShown: false,
+    s11Analyzed: 0,
+    s12Analyzed: 0,
+    inbox: [],
+    sourceIdx: 0, // Nem romboló for-ciklus olvasófej indexe
+    list: [],
+    outputs: [],
+    activePyLine: -1,
+    gateLed1: 'off',
+    gateLed2: 'off',
+    robot: { x: 230, y: 255, facing: 1, holding: null },
+    keys: {},
+    autoWalk: null,
+    progRunning: false,
+    progStepping: false,
+    progTimer: 0,
+    progIdx: -1,
+    userBlocks: {},
+    blankDrafts: {},
+    blankStatus: {},
+    blanksSolved: {},
+    quizIdx: 0,
+    quizWrong: false,
+    quizShowExp: false,
+    quizShuffles: {},
+    m2Deleting: null,
+    m2HighlightIdx: -1,
+    m2TrapDemo: null,
+    particles: [],
+    speech: null,
+    bobTime: 0,
+    shake: 0
+  };
+
+  function getTask() { return allTasks().find(t => t.id === state.taskId) || BUILTIN_TASKS[0]; }
+
+  function getStations(t) {
+    const st = {
+      inbox:  { key: 'inbox',  x: 105, y: 245, w: 120, h: 176, label: t.sourceList ? 'FORRÁS LISTA' : 'INBOX' },
+      outbox: { key: 'outbox', x: 795, y: 245, w: 112, h: 168, label: 'OUTBOX' },
+      trash:  { key: 'trash',  x: 695, y: 408, w: 106, h: 64,  label: 'KUKA' }
+    };
+    if (t.dualGate) {
+      st.gate1 = { key: 'gate1', x: 355, y: 215, w: 124, h: 96, label: t.gateLabel1 };
+      st.gate2 = { key: 'gate2', x: 545, y: 215, w: 124, h: 96, label: t.gateLabel2 };
+    } else {
+      st.gate = { key: 'gate', x: 450, y: 215, w: 158, h: 100, label: t.gateLabel || 'FELTÉTEL' };
+    }
+    if (t.listName) {
+      st.list = { key: 'list', x: 425, y: 408, w: 364, h: 82, label: t.listName };
+    }
+    return st;
+  }
+
+  function getListItemPos(lS, idx) {
+    const col = idx % 5;
+    const row = Math.floor(idx / 5);
+    const cx = lS.x - lS.w / 2 + 40 + col * 70;
+    const cy = lS.y - 14 + row * 36;
+    return { cx, cy };
+  }
+
+  function hasRemainingSource(t) {
+    return t.sourceList ? (state.sourceIdx < state.inbox.length) : (state.inbox.length > 0);
+  }
+
+  /* =====================================================================
+   * 4. DOM REFERENCIÁK
+   * ===================================================================== */
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const els = {
+    workspace: document.getElementById('workspace'),
+    btnToggleSide: document.getElementById('btnToggleSide'),
+    topTaskTitle: document.getElementById('topTaskTitle'),
+    tabManual: document.getElementById('tabManual'),
+    tabProgram: document.getElementById('tabProgram'),
+    focusPill: document.getElementById('focusPill'),
+    btnReset: document.getElementById('btnReset'),
+    btnOpenJson: document.getElementById('btnOpenJson'),
+    globalProgress: document.getElementById('globalProgress'),
+    moduleList: document.getElementById('moduleList'),
+    btnCopySummary: document.getElementById('btnCopySummary'),
+    btnClearProgress: document.getElementById('btnClearProgress'),
+    confirmClearRow: document.getElementById('confirmClearRow'),
+    btnConfirmClearYes: document.getElementById('btnConfirmClearYes'),
+    btnConfirmClearNo: document.getElementById('btnConfirmClearNo'),
+    taskDesc: document.getElementById('taskDesc'),
+    infoStrip: document.getElementById('infoStrip'),
+    warnStrip: document.getElementById('warnStrip'),
+    canvasWrap: document.getElementById('canvasWrap'),
+    causalBar: document.getElementById('causalBar'),
+    causalIcon: document.getElementById('causalIcon'),
+    causalText: document.getElementById('causalText'),
+    doneBanner: document.getElementById('doneBanner'),
+    doneModeTag: document.getElementById('doneModeTag'),
+    btnCopyPy: document.getElementById('btnCopyPy'),
+    btnNextTask: document.getElementById('btnNextTask'),
+    termInput: document.getElementById('termInput'),
+    btnSend: document.getElementById('btnSend'),
+    btnEmptyEnter: document.getElementById('btnEmptyEnter'),
+    btnSample: document.getElementById('btnSample'),
+    btnFast40: document.getElementById('btnFast40'),
+    btnReroll: document.getElementById('btnReroll'),
+    presetBtns: document.getElementById('presetBtns'),
+    btnSpaceBtn: document.getElementById('btnSpaceBtn'),
+    chkFloorRing: document.getElementById('chkFloorRing'),
+    m3SortToggle: document.getElementById('m3SortToggle'),
+    btnSortPy: document.getElementById('btnSortPy'),
+    btnSortHu: document.getElementById('btnSortHu'),
+    termLog: document.getElementById('termLog'),
+    outConsole: document.getElementById('outConsole'),
+    rightTitle: document.getElementById('rightTitle'),
+    btnPythonic: document.getElementById('btnPythonic'),
+    scaffTabs: document.getElementById('scaffTabs'),
+    methodTags: document.getElementById('methodTags'),
+    pythonView: document.getElementById('pythonView'),
+    pyMirror: document.getElementById('pyMirror'),
+    scaffActions: document.getElementById('scaffActions'),
+    btnCheckBlanks: document.getElementById('btnCheckBlanks'),
+    btnRevealCode: document.getElementById('btnRevealCode'),
+    programView: document.getElementById('programView'),
+    btnProgRun: document.getElementById('btnProgRun'),
+    btnProgStep: document.getElementById('btnProgStep'),
+    btnProgStop: document.getElementById('btnProgStop'),
+    selSpeed: document.getElementById('selSpeed'),
+    btnLoadSolution: document.getElementById('btnLoadSolution'),
+    btnClearProg: document.getElementById('btnClearProg'),
+    progList: document.getElementById('progList'),
+    blockPalette: document.getElementById('blockPalette'),
+    quizBox: document.getElementById('quizBox'),
+    quizProgressBadge: document.getElementById('quizProgressBadge'),
+    quizNav: document.getElementById('quizNav'),
+    quizQuestion: document.getElementById('quizQuestion'),
+    quizOptions: document.getElementById('quizOptions'),
+    quizFeedback: document.getElementById('quizFeedback'),
+    btnQuizExplain: document.getElementById('btnQuizExplain'),
+    btnQuizRetry: document.getElementById('btnQuizRetry'),
+    jsonOverlay: document.getElementById('jsonOverlay'),
+    btnCloseJson: document.getElementById('btnCloseJson'),
+    jsonTa: document.getElementById('jsonTa'),
+    jsonErr: document.getElementById('jsonErr'),
+    btnJsonSave: document.getElementById('btnJsonSave'),
+    btnJsonTpl: document.getElementById('btnJsonTpl'),
+    btnJsonCopy: document.getElementById('btnJsonCopy'),
+    btnJsonExport: document.getElementById('btnJsonExport'),
+    btnJsonImport: document.getElementById('btnJsonImport'),
+    jsonFileInp: document.getElementById('jsonFileInp'),
+    btnJsonClearCustom: document.getElementById('btnJsonClearCustom')
+  };
+
+  function setCausal(msg, kind = 'info') {
+    const icon = kind === 'ok' ? '✓' : (kind === 'err' ? '✗' : (kind === 'warn' ? '⚠' : 'ℹ'));
+    els.causalIcon.textContent = icon;
+    els.causalText.textContent = msg;
+    els.causalBar.className = 'causal-bar ' + (kind === 'info' ? '' : kind);
+    state.speech = { text: msg, color: kind === 'ok' ? '#2b7a52' : (kind === 'err' ? '#b44437' : '#c98a2e'), timer: 2.8 };
+    if (kind === 'err') state.shake = 0.2;
+  }
+  function logTerm(msg, cls = '') {
+    const d = document.createElement('div');
+    if (cls) d.className = cls;
+    d.textContent = msg;
+    els.termLog.appendChild(d);
+    els.termLog.scrollTop = els.termLog.scrollHeight;
+  }
+  function pushOut(txt) {
+    state.outputs.push(txt);
+    const sp = document.createElement('span');
+    sp.className = 'chip';
+    sp.textContent = txt;
+    els.outConsole.appendChild(sp);
+  }
+  function burst(x, y, color, n = 14) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 110;
+      state.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 25, r: 2.5 + Math.random() * 2.5, color, life: 0.5, maxLife: 0.5 });
+    }
+  }
+
+  function clearTransientRunState() {
+    if (state.m2Deleting) { clearTimeout(state.m2Deleting); state.m2Deleting = null; }
+    if (state.m2TrapDemo && state.m2TrapDemo.timer) { clearTimeout(state.m2TrapDemo.timer); }
+    state.m2TrapDemo = null;
+    state.m2HighlightIdx = -1;
+    state.progRunning = false;
+    state.progStepping = false;
+    state.progIdx = -1;
+    state.autoWalk = null;
+    state.robot.holding = null;
+    state.gateLed1 = 'off';
+    state.gateLed2 = 'off';
+    state.phase = 'active';
+    state.loopEnded = false;
+    state.bundleReady = false;
+    els.btnProgStop.disabled = true;
+    els.btnProgRun.disabled = false;
+    els.doneBanner.classList.remove('show');
+  }
+
+  function resetDataState(t, skipM2DefaultList = false) {
+    clearTransientRunState();
+    state.sourceIdx = 0;
+    state.list = Array.isArray(t.initialList) ? t.initialList.slice() : [];
+    if (t.id === 'm2' && !skipM2DefaultList) state.list = makeListWithAdjacentDup(10);
+    state.s11Analyzed = 0;
+    state.s12Analyzed = 0;
+    state.b1SampleDone = false;
+    state.l12LimitMsgShown = false;
+    state.outputs = [];
+    els.outConsole.innerHTML = '';
+    els.termInput.disabled = !t.allowInput;
+    els.btnSend.disabled = !t.allowInput;
+    els.btnEmptyEnter.disabled = !t.allowInput || !!t.noEmptyEnter;
+    if (t.id === 'b1') els.btnFast40.disabled = true;
+    if (t.id === 'm2' && !skipM2DefaultList) {
+      const msg = `Eredeti lista: ${pyStr(state.list)}`;
+      logTerm(msg, 'c-in');
+      pushOut(msg);
+    }
+  }
+
+  // Pontos blokk-kiemelés blockId alapján
+  function setProgHighlight(blockId) {
+    const t = getTask();
+    const prog = state.userBlocks[t.id] || [];
+    const idx = prog.indexOf(blockId);
+    if (idx !== -1) {
+      state.progIdx = idx;
+      renderProgramPanel();
+    }
+  }
+
+  // Csak a .active-py osztályt frissíti — NEM semmisíti meg a Vázlat (___) inputokat!
+  function updateActivePyLine() {
+    const lines = els.pyMirror.querySelectorAll('.py-line');
+    lines.forEach((el, i) => el.classList.toggle('active-py', i === state.activePyLine && getActivePyCode(getTask()) === getTask().pyCode));
+  }
+
+  function getActivePyCode(t) {
+    if (t.id === 'm3' && state.sortMode === 'hu' && t.pyCodeHu) return t.pyCodeHu;
+    if (state.pythonicMode && t.pyCodePythonic) return t.pyCodePythonic;
+    return t.pyCode || [];
+  }
+
+  /* =====================================================================
+   * 5. RESET TASK & RENDER DOM
+   * ===================================================================== */
+  function resetTask(id = state.taskId) {
+    state.taskId = id;
+    const t = getTask();
+    clearTransientRunState();
+    state.pythonicMode = false;
+    state.activePyLine = -1;
+    state.keys = {};
+    state.particles = [];
+    state.speech = null;
+    state.shake = 0;
+    state.quizIdx = 0;
+    state.quizWrong = false;
+    state.quizShowExp = false;
+
+    state.scaffMode = t.defaultScaff || 'full';
+    els.scaffTabs.querySelectorAll('.scaff-btn').forEach(b => b.classList.toggle('active', b.dataset.scaff === state.scaffMode));
+    els.btnPythonic.style.display = t.pyCodePythonic ? 'inline-flex' : 'none';
+    els.btnPythonic.textContent = 'Alap';
+    els.btnPythonic.classList.remove('active');
+
+    state.robot.x = 230;
+    state.robot.y = 255;
+    state.robot.facing = 1;
+    state.robot.holding = null;
+
+    els.termLog.innerHTML = '';
+    els.outConsole.innerHTML = '';
+
+    state.inbox = !t.allowInput && Array.isArray(t.sample) ? t.sample.slice() : [];
+    resetDataState(t);
+    if (t.id === 'l3') state.inbox = Array.from({ length: 10 }, () => randInt(0, 50));
+
+    if (!state.userBlocks[t.id]) state.userBlocks[t.id] = [];
+
+    els.topTaskTitle.textContent = t.title;
+    els.taskDesc.textContent = t.description;
+    els.infoStrip.style.display = t.info ? 'block' : 'none';
+    els.infoStrip.textContent = t.info || '';
+    els.warnStrip.style.display = t.warn ? 'block' : 'none';
+    els.warnStrip.textContent = t.warn || '';
+    els.termInput.placeholder = t.placeholder || 'Érték...';
+    els.btnFast40.style.display = t.id === 'b1' ? 'inline-flex' : 'none';
+    els.btnFast40.disabled = true;
+    els.btnReroll.style.display = t.isRandom ? 'inline-flex' : 'none';
+    els.m3SortToggle.style.display = t.id === 'm3' ? 'inline-flex' : 'none';
+    els.methodTags.style.display = t.module === 'm4' ? 'flex' : 'none';
+
+    els.presetBtns.innerHTML = '';
+    (t.presets || []).forEach(p => {
+      const b = document.createElement('button');
+      b.className = 'btn'; b.type = 'button'; b.style.fontSize = '0.67rem'; b.style.padding = '3px 6px';
+      b.textContent = p.label;
+      b.addEventListener('click', () => {
+        resetDataState(t, !!p.list);
+        if (p.list) {
+          state.list = p.list.slice();
+          const msg = `Eredeti lista: ${pyStr(state.list)}`;
+          logTerm(`Preset lista: ${pyStr(state.list)}`, 'c-sys');
+          if (t.id === 'm2') pushOut(msg);
+        }
+        if (p.data) {
+          state.inbox = p.data.slice();
+          state.sourceIdx = 0;
+          logTerm(`INBOX preset: ${p.data.map(showSpaces).join(', ')}`, 'c-in');
+        }
+        setCausal(`Preset betöltve: ${p.label}`, 'info');
+      });
+      els.presetBtns.appendChild(b);
+    });
+
+    if (t.info) logTerm(t.info, 'c-sys');
+    setCausal(t.sourceList ? 'Indulj a FORRÁS LISTÁHOZ (Nyilak / WASD vagy kattintás)!' : t.allowInput ? 'Írj be értéket a terminálba (vagy kérj Mintaadatot), majd menj az INBOX-hoz!' : 'Indulj az INBOX-hoz (Nyilak / WASD vagy kattintás)!', 'info');
+
+    renderModules();
+    renderPythonMirror();
+    renderProgramPanel();
+    renderQuiz();
+  }
+
+  function renderModules() {
+    const all = allTasks();
+    const groups = [...MODULES];
+    if (persist.customTasks.length > 0) groups.push({ id: 'custom', name: '5. Saját pályák (JSON)' });
+    els.moduleList.innerHTML = groups.map(g => {
+      const list = all.filter(t => t.module === g.id);
+      if (!list.length) return '';
+      const doneCnt = list.filter(t => persist.progress[t.id]).length;
+      return `
+        <div class="mod-group">
+          <button class="mod-head" type="button">
+            <span>${escapeHtml(g.name)}</span><span>${doneCnt}/${list.length}</span>
+          </button>
+          <div class="mod-body">
+            ${list.map(t => {
+              const p = persist.progress[t.id];
+              const qTotal = (t.quizzes || []).length;
+              const qSolved = (persist.quizProgress[t.id] || []).length;
+              const qBadge = qTotal > 0 ? (qSolved >= qTotal ? '🧠' : (qSolved > 0 ? `${qSolved}/${qTotal}` : '')) : '';
+              const ico = (p === 'self' ? '★' : (p === 'pending_blank' ? '✎' : (p === 'assisted' ? '◐' : ''))) + (qBadge ? ' ' + qBadge : '');
+              return `
+                <button class="task-btn ${t.id === state.taskId ? 'active' : ''}" data-id="${escapeHtml(t.id)}" type="button">
+                  <span>${escapeHtml(t.short || t.title)}</span>
+                  <span class="task-icons">${ico}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+    els.moduleList.querySelectorAll('.mod-head').forEach(b => b.addEventListener('click', () => b.parentElement.classList.toggle('collapsed')));
+    els.moduleList.querySelectorAll('.task-btn').forEach(b => b.addEventListener('click', () => resetTask(b.dataset.id)));
+    const totalDone = all.filter(t => persist.progress[t.id]).length;
+    els.globalProgress.textContent = `${totalDone} / ${all.length}`;
+  }
+
+  function updateDoneBannerTag(t) {
+    const p = persist.progress[t.id];
+    if (p === 'self') els.doneModeTag.textContent = '(★ Önállóan)';
+    else if (p === 'pending_blank') els.doneModeTag.textContent = '(✎ Töltsd ki a Vázlat (___) mezőit is a ★ Önálló jelvényhez!)';
+    else els.doneModeTag.textContent = '(◐ Segítséggel)';
+  }
+
+  function checkBlanksAction() {
+    const t = getTask();
+    let allOk = true;
+    const inputs = els.pyMirror.querySelectorAll('.blank-inp');
+    if (!state.blankStatus[t.id]) state.blankStatus[t.id] = {};
+    inputs.forEach(inp => {
+      const ok = inp.value.trim() === inp.dataset.ans;
+      inp.classList.toggle('ok', ok);
+      inp.classList.toggle('err', !ok);
+      state.blankStatus[t.id][inp.dataset.line] = ok ? 'ok' : 'err';
+      if (!ok) allOk = false;
+    });
+    if (allOk && inputs.length > 0) {
+      state.blanksSolved[t.id] = true;
+      if (persist.progress[t.id] === 'pending_blank' && !state.assistedUsed) {
+        persist.progress[t.id] = 'self';
+        savePersist();
+        renderModules();
+        updateDoneBannerTag(t);
+      }
+    }
+    setCausal(allOk ? '✓ Minden kitöltött sor helyes!' : '✗ Van még hibás vagy üres mező (pirossal jelölve).', allOk ? 'ok' : 'err');
+  }
+
+  function renderPythonMirror() {
+    const t = getTask();
+    const lines = getActivePyCode(t);
+    if (state.scaffMode === 'hidden') {
+      els.pyMirror.innerHTML = '<div style="padding:18px;text-align:center;color:var(--muted);font-family:var(--sans);">A kód rejtve van önálló teszteléshez.</div>';
+      els.scaffActions.style.display = 'flex';
+      els.btnCheckBlanks.style.display = 'none';
+      els.btnRevealCode.style.display = 'inline-flex';
+      return;
+    }
+    const canBlank = state.scaffMode === 'blank' && !state.pythonicMode && !(t.id === 'm3' && state.sortMode === 'hu');
+    if (canBlank) {
+      els.scaffActions.style.display = 'flex';
+      els.btnCheckBlanks.style.display = 'inline-flex';
+      els.btnRevealCode.style.display = 'none';
+      const blanks = t.blankLines || [];
+      if (!state.blankDrafts[t.id]) state.blankDrafts[t.id] = {};
+      if (!state.blankStatus[t.id]) state.blankStatus[t.id] = {};
+      els.pyMirror.innerHTML = lines.map((line, i) => {
+        const bl = blanks.find(x => x.line === i);
+        if (!bl) {
+          return `<div class="py-line ${i === state.activePyLine ? 'active-py' : ''}"><span class="py-ln">${i + 1}</span><span>${highlightPy(line)}</span></div>`;
+        }
+        const parts = escapeHtml(bl.tpl).split('___');
+        const savedVal = state.blankDrafts[t.id][i] || '';
+        const stCls = state.blankStatus[t.id][i] || '';
+        return `<div class="py-line ${i === state.activePyLine ? 'active-py' : ''}"><span class="py-ln">${i + 1}</span><span>${parts[0]}<input class="blank-inp ${stCls}" data-line="${i}" data-ans="${escapeHtml(bl.ans)}" type="text" value="${escapeHtml(savedVal)}" placeholder="___" />${parts[1] || ''}</span></div>`;
+      }).join('');
+      els.pyMirror.querySelectorAll('.blank-inp').forEach(inp => {
+        inp.addEventListener('input', () => {
+          state.blankDrafts[t.id][inp.dataset.line] = inp.value;
+          state.blankStatus[t.id][inp.dataset.line] = '';
+          inp.classList.remove('ok', 'err');
+        });
+        inp.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); checkBlanksAction(); }
+        });
+      });
+      return;
+    }
+    els.scaffActions.style.display = 'none';
+    els.pyMirror.innerHTML = lines.map((line, i) => `
+      <div class="py-line ${i === state.activePyLine ? 'active-py' : ''}">
+        <span class="py-ln">${i + 1}</span>
+        <span>${highlightPy(line)}</span>
+      </div>
+    `).join('');
+  }
+
+  function renderProgramPanel() {
+    const t = getTask();
+    const prog = state.userBlocks[t.id] || [];
+    const blocks = t.blocks || [];
+    const showActive = state.progRunning || state.progStepping;
+    els.progList.innerHTML = prog.length === 0
+      ? '<div style="font-size:0.72rem;color:var(--muted);text-align:center;padding:10px;">Kattints az alábbi blokkokra a program összeállításához!</div>'
+      : prog.map((bid, i) => {
+          const b = blocks.find(x => x.id === bid) || { code: bid };
+          return `
+            <div class="prog-row ${i === state.progIdx && showActive ? 'active' : ''}">
+              <span style="color:#6d8f9d;width:14px;">${i + 1}.</span>
+              <span class="prog-code">${escapeHtml(b.code)}</span>
+              <button class="mini-ico up" data-i="${i}" type="button">↑</button>
+              <button class="mini-ico dn" data-i="${i}" type="button">↓</button>
+              <button class="mini-ico del" data-i="${i}" type="button">×</button>
+            </div>
+          `;
+        }).join('');
+    els.progList.querySelectorAll('.up').forEach(btn => btn.addEventListener('click', () => {
+      const i = parseInt(btn.dataset.i, 10);
+      if (i > 0) { [prog[i - 1], prog[i]] = [prog[i], prog[i - 1]]; renderProgramPanel(); }
+    }));
+    els.progList.querySelectorAll('.dn').forEach(btn => btn.addEventListener('click', () => {
+      const i = parseInt(btn.dataset.i, 10);
+      if (i < prog.length - 1) { [prog[i], prog[i + 1]] = [prog[i + 1], prog[i]]; renderProgramPanel(); }
+    }));
+    els.progList.querySelectorAll('.del').forEach(btn => btn.addEventListener('click', () => {
+      prog.splice(parseInt(btn.dataset.i, 10), 1); renderProgramPanel();
+    }));
+    els.blockPalette.innerHTML = blocks.map(b =>
+      `<button class="pal-btn" data-bid="${escapeHtml(b.id)}" type="button">+ ${escapeHtml(b.code)}</button>`
+    ).join('');
+    els.blockPalette.querySelectorAll('.pal-btn').forEach(btn => btn.addEventListener('click', () => {
+      prog.push(btn.dataset.bid); renderProgramPanel();
+    }));
+  }
+
+  function renderQuiz() {
+    const t = getTask();
+    const qs = t.quizzes || [];
+    if (qs.length === 0 || state.phase !== 'done') {
+      els.quizBox.style.display = 'none';
+      return;
+    }
+    els.quizBox.style.display = 'flex';
+    if (state.quizIdx >= qs.length) state.quizIdx = 0;
+    const solvedArr = persist.quizProgress[t.id] || [];
+    els.quizProgressBadge.textContent = `(Kész: ${solvedArr.length} / ${qs.length})`;
+
+    els.quizNav.innerHTML = qs.map((_, i) => {
+      const isSolved = solvedArr.includes(i);
+      return `<button class="quiz-tab ${i === state.quizIdx ? 'active' : ''} ${isSolved ? 'solved' : ''}" data-qi="${i}" type="button">${i + 1}. ${isSolved ? '✓' : ''}</button>`;
+    }).join('');
+    els.quizNav.querySelectorAll('.quiz-tab').forEach(btn => btn.addEventListener('click', () => {
+      state.quizIdx = parseInt(btn.dataset.qi, 10);
+      state.quizWrong = false;
+      state.quizShowExp = false;
+      renderQuiz();
+    }));
+
+    const q = qs[state.quizIdx];
+    const alreadySolved = solvedArr.includes(state.quizIdx);
+    const shufKey = `${t.id}_${state.quizIdx}`;
+    if (!state.quizShuffles[shufKey]) {
+      state.quizShuffles[shufKey] = fisherYates(q.opts.map((_, idx) => idx));
+    }
+    const order = state.quizShuffles[shufKey];
+
+    els.quizQuestion.textContent = q.q;
+    els.quizFeedback.textContent = alreadySolved ? '✓ Helyes válasz rögzítve! ' + q.exp : '';
+    els.btnQuizRetry.style.display = 'none';
+    els.btnQuizExplain.style.display = 'none';
+    els.quizOptions.innerHTML = order.map(origIdx =>
+      `<button class="quiz-opt ${alreadySolved && origIdx === q.ans ? 'ok' : ''}" data-idx="${origIdx}" type="button" ${alreadySolved ? 'disabled' : ''}>${escapeHtml(q.opts[origIdx])}</button>`
+    ).join('');
+
+    els.quizOptions.querySelectorAll('.quiz-opt').forEach(btn => btn.addEventListener('click', () => {
+      const origIdx = parseInt(btn.dataset.idx, 10);
+      const ok = origIdx === q.ans;
+      els.quizOptions.querySelectorAll('.quiz-opt').forEach(b => { b.disabled = true; });
+      btn.classList.add(ok ? 'ok' : 'err');
+      if (ok) {
+        els.quizFeedback.textContent = '✓ Helyes! ' + q.exp;
+        if (!persist.quizProgress[t.id]) persist.quizProgress[t.id] = [];
+        if (!persist.quizProgress[t.id].includes(state.quizIdx)) {
+          persist.quizProgress[t.id].push(state.quizIdx);
+        }
+        if (persist.quizProgress[t.id].length >= qs.length) {
+          persist.quizDone[t.id] = true;
+        }
+        savePersist();
+        renderModules();
+        renderQuiz();
+      } else {
+        state.quizWrong = true;
+        els.quizFeedback.textContent = '✗ Nem pontos. Gondold át újra, vagy kérj magyarázatot!';
+        els.btnQuizRetry.style.display = 'inline-flex';
+        els.btnQuizExplain.style.display = 'inline-flex';
+      }
+    }));
+  }
+
+  function completeTask() {
+    if (state.phase === 'done') return;
+    const t = getTask();
+    state.phase = 'done';
+    state.progRunning = false;
+    state.progStepping = false;
+    els.btnProgStop.disabled = true;
+    els.btnProgRun.disabled = false;
+
+    const needsBlanks = t.defaultScaff === 'blank' && (t.blankLines || []).length > 0 && !state.blanksSolved[t.id];
+    const prev = persist.progress[state.taskId];
+    const mode = state.assistedUsed ? 'assisted' : (needsBlanks ? 'pending_blank' : 'self');
+    if (prev !== 'self') persist.progress[state.taskId] = mode;
+    savePersist();
+    updateDoneBannerTag(t);
+    els.doneBanner.classList.add('show');
+    burst(795, 220, '#39a16d', 24);
+    setCausal(
+      mode === 'pending_blank'
+        ? '✓ Pálya teljesítve! Töltsd ki a jobb oldali Vázlat (___) mezőit is a ★ Önálló jelvényhez!'
+        : '✓ Pálya kész! Lásd a kimenetet és a lenti ellenőrzőkérdéseket.',
+      'ok'
+    );
+    renderModules();
+    renderQuiz();
+  }
+
+  function checkStreamCompletion(t) {
+    if (t.mode !== 'stream') return;
+    if (t.id === 'b1') {
+      if (!hasRemainingSource(t) && !state.robot.holding) {
+        state.b1SampleDone = true;
+        state.progRunning = false;
+        els.btnProgStop.disabled = true;
+        els.btnProgRun.disabled = false;
+        els.btnFast40.disabled = false;
+        setCausal('✓ A 6 minta-elem kész! Most kattints a ⚡ Teljes [1; 40] gyorsfuttatás gombra!', 'ok');
+      }
+      return;
+    }
+    if (t.id === 's11') {
+      if (state.s11Analyzed >= 1 && !state.robot.holding) completeTask();
+      return;
+    }
+    if (t.id === 's12') return;
+    if (!hasRemainingSource(t) && !state.robot.holding && !t.allowInput) {
+      completeTask();
+    }
+  }
+
+  /* =====================================================================
+   * 6. KÖZPONTI ÁLLOMÁS-INTERAKCIÓ + DINAMIKUS PYTHON SORKIEMELÉS
+   * ===================================================================== */
+  function findNearestStation(x, y, maxD = 90) {
+    const sts = getStations(getTask());
+    let best = null, bd = maxD;
+    Object.values(sts).forEach(s => {
+      const d = Math.hypot(x - s.x, y - s.y);
+      if (d < bd) { bd = d; best = s; }
+    });
+    return best;
+  }
+
+  function startM2AnimatedDelete(cel) {
+    const sts = getStations(getTask());
+    let removed = 0;
+    function stepRemove() {
+      const idx = state.list.findIndex(x => Number(x) === cel);
+      if (idx === -1) {
+        state.m2Deleting = null;
+        state.m2HighlightIdx = -1;
+        state.bundleReady = true;
+        state.activePyLine = 12;
+        updateActivePyLine();
+        logTerm(`while ${cel} in szamok: remove -> ${removed} db törölve`, 'c-ok');
+        setCausal(`✓ Összes ${cel} törölve (${removed} db)! Vedd fel a listát az EREDMÉNY-ről.`, 'ok');
+        return;
+      }
+      state.m2HighlightIdx = idx;
+      state.activePyLine = 11;
+      updateActivePyLine();
+      const pos = getListItemPos(sts.list, idx);
+      state.m2Deleting = setTimeout(() => {
+        state.list.splice(idx, 1);
+        removed++;
+        state.m2HighlightIdx = -1;
+        burst(pos.cx, pos.cy, '#b44437', 12);
+        state.m2Deleting = setTimeout(stepRemove, 260);
+      }, 280);
+    }
+    stepRemove();
+  }
+
+  function startM2ForTrapDemo() {
+    clearTransientRunState();
+    const savedList = state.list.slice();
+    const demoSteps = [
+      { list: [1, 2, 2, 3, 1], ptr: 0, msg: '1. lépés (for): i=0 → elem=1 (nem 2, marad)' },
+      { list: [1, 2, 2, 3, 1], ptr: 1, msg: '2. lépés (for): i=1 → elem=2 (TÖRÖLJÜK!)' },
+      { list: [1, 2, 3, 1], ptr: 1, skipped: true, msg: '3. lépés: A második 2 az i=1 helyre csúszott, de a for i=2-re lép → ÁTUGORVA!' },
+      { list: [1, 2, 3, 1], ptr: 2, skipped: true, msg: '4. lépés: i=2 → elem=3. A szomszédos 2 bent maradt! Ezért kell while!' }
+    ];
+    let step = 0;
+    function runDemoStep() {
+      if (step >= demoSteps.length) {
+        state.m2TrapDemo = null;
+        state.list = savedList;
+        setCausal('✗ Hibás futás vége: for-ciklus alatti törlésnél a szomszédos 2 kimarad! Használd a while ciklust!', 'err');
+        return;
+      }
+      const d = demoSteps[step];
+      state.m2TrapDemo = { list: d.list, ptr: d.ptr, skipped: !!d.skipped, msg: d.msg, timer: null };
+      setCausal(d.msg, step >= 2 ? 'err' : 'warn');
+      step++;
+      state.m2TrapDemo.timer = setTimeout(runDemoStep, 1650);
+    }
+    runDemoStep();
+  }
+
+  function dispatchStationInteraction(key) {
+    if (state.phase === 'done') {
+      setCausal('✓ A feladat már kész! Válassz másikat vagy nyomj Visszaállítást.', 'ok');
+      return;
+    }
+    if (state.m2Deleting || state.m2TrapDemo) return;
+    const t = getTask();
+
+    // 1. INBOX / FORRÁS LISTA
+    if (key === 'inbox') {
+      if (state.robot.holding !== null) {
+        setCausal(`⚠ Már van egy elem a kezedben (${state.robot.holding.display || state.robot.holding.label})! Előbb dolgozd fel.`, 'warn');
+        return;
+      }
+      if (!hasRemainingSource(t)) {
+        setCausal(
+          (state.loopEnded || t.sourceList || !t.allowInput) && t.listName
+            ? 'Minden elem bejárva! Vedd fel a kész listát az EREDMÉNY állomásról.'
+            : 'Az INBOX üres! Adj meg értéket a terminálon.',
+          'warn'
+        );
+        return;
+      }
+      const val = t.sourceList ? state.inbox[state.sourceIdx++] : state.inbox.shift();
+      state.robot.holding = {
+        kind: 'item', value: val,
+        display: val === '' ? '[ENTER]' : showSpaces(val),
+        g1Tested: false, g1Pass: false, g2Tested: false, g2Pass: false,
+        verdict: null, outOverride: null, pyKindLine: -1, isEmptyInput: false
+      };
+      state.gateLed1 = 'off'; state.gateLed2 = 'off';
+
+      if (t.id === 'b1') { state.activePyLine = 0; setProgHighlight('b1_for_ok'); }
+      else if (t.id === 'b21') { state.activePyLine = 1; setProgHighlight('b21_for'); }
+      else if (t.id === 'b22') { state.activePyLine = 2; setProgHighlight('b22_for'); }
+      else if (t.id === 'b3') { state.activePyLine = 1; setProgHighlight('b3_for'); }
+      else if (t.id === 'l11') { state.activePyLine = 2; setProgHighlight('l11_in'); }
+      else if (t.id === 'l12') { state.activePyLine = 2; setProgHighlight('l12_in'); }
+      else if (t.id === 'l21') { state.activePyLine = 3; setProgHighlight('l21_in'); }
+      else if (t.id === 'l22') { state.activePyLine = 3; setProgHighlight('l22_in'); }
+      else if (t.id === 'l3') { state.activePyLine = 3; setProgHighlight('l3_for'); }
+      else if (t.id === 's11') { state.activePyLine = 0; setProgHighlight('s11_in'); }
+      else if (t.id === 's12') { state.activePyLine = 1; setProgHighlight('s12_in'); }
+      else if (t.id === 's13') { state.activePyLine = 3; setProgHighlight('s13_for'); }
+      else if (t.id === 'm11') { state.activePyLine = 1; setProgHighlight('m11_in'); }
+      else if (t.id === 'm12') { state.activePyLine = 1; setProgHighlight('m12_in'); }
+      else if (t.id === 'm13') { state.activePyLine = 1; setProgHighlight('m13_in'); }
+      else if (t.id === 'm2') { state.activePyLine = 5; setProgHighlight('m2_in'); }
+      else if (t.id === 'm3') { state.activePyLine = 2; setProgHighlight('m3_in'); }
+      else if (t.id === 'm4') { state.activePyLine = 1; setProgHighlight('m4_srt'); }
+      else state.activePyLine = 0;
+
+      logTerm(`${t.sourceList ? `FORRÁS[${state.sourceIdx - 1}]` : 'INBOX'} -> kézben: ${state.robot.holding.display}`, 'c-in');
+      setCausal(`Felvéve: ${state.robot.holding.display}. Vidd a Feltétel kapuhoz!`, 'info');
+      updateActivePyLine();
+      return;
+    }
+
+    // 2. FELTÉTEL KAPU(K)
+    if (key === 'gate' || key === 'gate1' || key === 'gate2') {
+      if (!state.robot.holding) {
+        setCausal('✗ holding = None — előbb vegyél fel egy elemet!', 'err');
+        return;
+      }
+      if (state.robot.holding.kind === 'bundle') {
+        setCausal('Ez már a kész lista! Vidd az OUTBOX-ba.', 'warn');
+        return;
+      }
+      const h = state.robot.holding;
+      const v = h.value;
+
+      if (t.dualGate) {
+        state.activePyLine = 2;
+        setProgHighlight('b3_if');
+        if (key === 'gate1') {
+          const ok = Number(v) % 3 === 0;
+          h.g1Tested = true; h.g1Pass = ok;
+          state.gateLed1 = ok ? 'pass' : 'fail';
+          h.verdict = ok ? null : 'fail';
+          setCausal(ok ? `✓ IGEN: ${v} % 3 == 0 — menj tovább a Kapu 2-höz!` : `✗ NEM: ${v} % 3 == ${Number(v) % 3} ≠ 0 — az "and" miatt Kuka!`, ok ? 'ok' : 'err');
+        } else {
+          if (!h.g1Tested || !h.g1Pass) {
+            setCausal('✗ Előbb menj át sikeresen a Kapu 1-en (% 3 == 0)!', 'err');
+            return;
+          }
+          const ok = Number(v) % 2 === 0;
+          h.g2Tested = true; h.g2Pass = ok;
+          state.gateLed2 = ok ? 'pass' : 'fail';
+          h.verdict = ok ? 'pass' : 'fail';
+          setCausal(ok ? `✓ IGEN: ${v} % 2 == 0 — irány az OUTBOX!` : `✗ NEM: ${v} % 2 == ${Number(v) % 2} ≠ 0 — irány a Kuka!`, ok ? 'ok' : 'err');
+        }
+        updateActivePyLine();
+        return;
+      }
+
+      h.g1Tested = true;
+      if (v === '') {
+        if (t.id === 's11') {
+          h.verdict = 'pass'; h.outOverride = 'Üres bemenet.'; h.isEmptyInput = true;
+          state.gateLed1 = 'stop'; h.pyKindLine = 2; state.activePyLine = 2;
+          setProgHighlight('s11_chk');
+          setCausal('⊘ Üres bemenet -> print("Üres bemenet.") (vidd az OUTBOX-ba, majd adj meg egy valódi mondatot is!)', 'warn');
+        } else {
+          h.verdict = 'stop'; state.gateLed1 = 'stop';
+          if (t.id === 'l11') { state.activePyLine = 3; setProgHighlight('l11_br'); }
+          else if (t.id === 'l12') { state.activePyLine = 3; setProgHighlight('l12_br'); }
+          else if (t.id === 'l21') { state.activePyLine = 4; setProgHighlight('l21_br'); }
+          else if (t.id === 'l22') { state.activePyLine = 4; setProgHighlight('l22_br'); }
+          else if (t.id === 's12') { state.activePyLine = 2; setProgHighlight('s12_br'); }
+          else if (t.id === 'm3') { state.activePyLine = 3; setProgHighlight('m3_br'); }
+          setCausal('⊘ [ENTER] == "" -> break (dobd a Kukába a leálláshoz)!', 'warn');
+        }
+      } else if (t.id === 'l11') {
+        h.verdict = 'pass'; state.gateLed1 = 'pass';
+        state.activePyLine = 3;
+        setCausal(`✓ IGEN: "${v}" != "" -> vidd az EREDMÉNY listába (.append)`, 'ok');
+      } else if (t.id === 'l12') {
+        if (state.list.length >= 3) {
+          h.verdict = 'fail'; state.gateLed1 = 'fail';
+          state.activePyLine = 1; setProgHighlight('l12_w');
+          setCausal('✗ NEM: len(nevek) == 3 — nem teljesül a len(nevek) < 3 feltétel! Dobd a Kukába, vagy vedd fel helyette a kész listát az EREDMÉNY-ről!', 'err');
+        } else {
+          h.verdict = 'pass'; state.gateLed1 = 'pass';
+          state.activePyLine = 3;
+          setCausal(`✓ IGEN: "${v}" != "" és len(nevek) < 3 -> vidd az EREDMÉNY listába (.append)`, 'ok');
+        }
+      } else if (t.id === 'l21') {
+        const ok = String(v).startsWith('a');
+        h.verdict = ok ? 'pass' : 'fail'; state.gateLed1 = ok ? 'pass' : 'fail';
+        state.activePyLine = 6; setProgHighlight('l21_if');
+        setCausal(ok ? `✓ IGEN: "${v}"[0] == "a"` : `✗ NEM: "${v}"[0] == "${String(v)[0]}" ≠ "a" (Kuka!)`, ok ? 'ok' : 'err');
+      } else if (t.id === 'l22') {
+        const ok = String(v).startsWith('a') || String(v).startsWith('A');
+        h.verdict = ok ? 'pass' : 'fail'; state.gateLed1 = ok ? 'pass' : 'fail';
+        state.activePyLine = 6; setProgHighlight('l22_if');
+        setCausal(ok ? `✓ IGEN: "${v}" kis "a" vagy nagy "A"` : `✗ NEM: "${v}"[0] == "${String(v)[0]}" (Kuka!)`, ok ? 'ok' : 'err');
+      } else if (t.id === 'l3') {
+        const ok = Number(v) % 4 === 0;
+        h.verdict = ok ? 'pass' : 'fail'; state.gateLed1 = ok ? 'pass' : 'fail';
+        state.activePyLine = 4; setProgHighlight('l3_if');
+        setCausal(ok ? `✓ IGEN: ${v} % 4 == 0 -> EREDMÉNY` : `✗ NEM: ${v} % 4 == ${Number(v) % 4} ≠ 0 (Kuka)`, ok ? 'ok' : 'err');
+      } else if (t.id === 'b1') {
+        const ok = Number(v) % 3 === 0;
+        h.verdict = ok ? 'pass' : 'fail'; state.gateLed1 = ok ? 'pass' : 'fail';
+        state.activePyLine = 1; setProgHighlight('b1_if');
+        setCausal(ok ? `✓ IGEN: ${v} % 3 == 0 -> OUTBOX` : `✗ NEM: ${v} % 3 == ${Number(v) % 3} ≠ 0 (Kuka)`, ok ? 'ok' : 'err');
+      } else if (t.id === 'b21' || t.id === 'b22') {
+        const ok = String(v).toLowerCase().startsWith('t');
+        h.verdict = ok ? 'pass' : 'fail'; state.gateLed1 = ok ? 'pass' : 'fail';
+        state.activePyLine = t.id === 'b21' ? 2 : 3;
+        setProgHighlight(t.id === 'b21' ? 'b21_if' : 'b22_if');
+        setCausal(ok ? `✓ IGEN: "${v}".lower().startswith("t")` : `✗ NEM: "${v}" nem t/T (Kuka)`, ok ? 'ok' : 'err');
+      } else if (t.id === 's13') {
+        const ok = String(v).length >= 5;
+        h.verdict = ok ? 'pass' : 'fail'; state.gateLed1 = ok ? 'pass' : 'fail';
+        state.activePyLine = 4; setProgHighlight('s13_if');
+        setCausal(ok ? `✓ IGEN: len("${v}") == ${String(v).length} >= 5 -> EREDMÉNY` : `✗ NEM: len("${v}") == ${String(v).length} < 5 (Kuka)`, ok ? 'ok' : 'err');
+      } else if (t.id === 'm4') {
+        h.verdict = 'pass'; state.gateLed1 = 'pass';
+        state.activePyLine = 1; setProgHighlight('m4_srt');
+        setCausal(`✓ sorted(): ${v} bekerül az új rendezett listába (a FORRÁS LISTA változatlan marad!)`, 'ok');
+      } else if (t.id === 's11' || t.id === 's12') {
+        const raw = String(v), stripped = raw.trim();
+        if (!stripped) {
+          if (t.id === 's11') {
+            h.verdict = 'pass'; h.outOverride = 'Üres bemenet.'; h.isEmptyInput = true;
+            state.gateLed1 = 'stop'; h.pyKindLine = 2; state.activePyLine = 2;
+            setProgHighlight('s11_chk');
+            setCausal('⊘ Csak szóközök -> .strip() után üres -> print("Üres bemenet.")', 'warn');
+          } else {
+            h.verdict = 'stop'; state.gateLed1 = 'stop'; state.activePyLine = 2;
+            setProgHighlight('s12_br');
+            setCausal('⊘ Csak szóközök -> .strip() után üres -> break (Kuka)!', 'warn');
+          }
+        } else {
+          const kind = getSentenceKind(raw);
+          h.verdict = 'pass'; h.outOverride = `${stripped} → ${kind}`; state.gateLed1 = 'pass';
+          if (t.id === 's11') {
+            setProgHighlight('s11_el');
+            if (stripped.endsWith('?!') || stripped.endsWith('!?')) h.pyKindLine = 4;
+            else if (stripped.endsWith('...')) h.pyKindLine = 6;
+            else if (stripped.endsWith('.')) h.pyKindLine = 8;
+            else if (stripped.endsWith('?')) h.pyKindLine = 10;
+            else if (stripped.endsWith('!')) h.pyKindLine = 12;
+            else h.pyKindLine = 14;
+          } else {
+            setProgHighlight('s12_pr');
+            if (stripped.endsWith('?!') || stripped.endsWith('!?')) h.pyKindLine = 4;
+            else if (stripped.endsWith('...')) h.pyKindLine = 5;
+            else if (stripped.endsWith('.')) h.pyKindLine = 6;
+            else if (stripped.endsWith('?')) h.pyKindLine = 7;
+            else if (stripped.endsWith('!')) h.pyKindLine = 8;
+            else h.pyKindLine = 9;
+          }
+          state.activePyLine = h.pyKindLine;
+          const extra = raw !== stripped ? ` (záró szóköz ␣ észlelve -> .strip()!)` : '';
+          setCausal(`✓ "${showSpaces(raw)}" -> ${kind}${extra}`, 'ok');
+        }
+      } else if (t.id === 'm11') {
+        const hit = state.list.includes(String(v));
+        const msg = hit ? 'A megadott szín szerepel a listában.' : 'A megadott szín nem szerepel a listában.';
+        pushOut(msg); logTerm(msg, hit ? 'c-ok' : 'c-sys');
+        state.bundleReady = true; state.robot.holding = null; state.gateLed1 = hit ? 'pass' : 'fail';
+        state.activePyLine = hit ? 3 : 5; setProgHighlight('m11_chk');
+        setCausal(`${msg} Most vedd fel a listát az EREDMÉNY állomásról!`, hit ? 'ok' : 'warn');
+      } else if (t.id === 'm12') {
+        const db = state.list.filter(x => x === String(v)).length;
+        const msg = db === 0 ? 'A megadott szín nem szerepel a listában.' : `A megadott szín ${db} alkalommal szerepel a listában.`;
+        pushOut(msg); logTerm(msg, db > 0 ? 'c-ok' : 'c-sys');
+        state.bundleReady = true; state.robot.holding = null; state.gateLed1 = db > 0 ? 'pass' : 'fail';
+        state.activePyLine = db === 0 ? 4 : 6;
+        setProgHighlight(db === 0 ? 'm12_if' : 'm12_cnt');
+        setCausal(`${msg} Vedd fel a listát az EREDMÉNY-ről!`, db > 0 ? 'ok' : 'warn');
+      } else if (t.id === 'm13') {
+        const db = state.list.filter(x => x === String(v)).length;
+        const msg = db === 0 ? 'A megadott szín nem szerepel a listában.' : `A megadott szín ${db} alkalommal szerepel a listában.`;
+        pushOut(msg); logTerm(msg, db > 0 ? 'c-ok' : 'c-sys');
+        h.verdict = 'append_then_print'; state.gateLed1 = 'pass';
+        state.activePyLine = db === 0 ? 4 : 6; setProgHighlight('m13_cnt');
+        setCausal(`${msg} Most tedd az EREDMÉNY listába (.append)!`, 'ok');
+      } else if (t.id === 'm2') {
+        const raw = String(v);
+        const isValid = /^\d+$/.test(raw) && Number(raw) >= 1 && Number(raw) <= 3;
+        if (!isValid) {
+          h.verdict = 'fail'; state.gateLed1 = 'fail';
+          state.activePyLine = 7;
+          pushOut('Érvénytelen szám! (1, 2 vagy 3 kell)');
+          setCausal(`✗ Érvénytelen szám ("${v}"): 1, 2 vagy 3 kell! Dobd a Kukába és adj meg érvényeset.`, 'err');
+        } else {
+          h.verdict = 'delete_target'; state.gateLed1 = 'pass';
+          state.activePyLine = 10; setProgHighlight('m2_w');
+          setCausal(`✓ Törlésre jóváhagyva: ${raw} -> irány EREDMÉNY (while cel in szamok)`, 'ok');
+        }
+      } else if (t.id === 'm3') {
+        if (String(v).length !== 1 || !isUnicodeLetter(v)) {
+          h.verdict = 'invalid'; state.gateLed1 = 'fail';
+          state.activePyLine = 6;
+          pushOut('Csak 1 betűt adj meg!');
+          setCausal(`✗ Csak 1 betűt adj meg! ("${showSpaces(v)}") — dobd a Kukába!`, 'err');
+        } else {
+          const dup = state.list.some(x => x.toLowerCase() === String(v).toLowerCase());
+          if (dup) {
+            h.verdict = 'dup'; state.gateLed1 = 'fail';
+            state.activePyLine = 13; setProgHighlight('m3_dup');
+            pushOut('Ezt a betűt már rögzítettem.');
+            setCausal('✗ Ezt a betűt már rögzítettem. Dobd a Kukába!', 'err');
+          } else {
+            h.verdict = 'pass'; state.gateLed1 = 'pass';
+            state.activePyLine = 15; setProgHighlight('m3_app');
+            setCausal(`✓ Egyedi betű: "${v}" -> tedd az EREDMÉNY listába!`, 'ok');
+          }
+        }
+      } else if (t.rule) {
+        let ok = true;
+        if (t.rule.divisor) ok = ok && (Number(v) % t.rule.divisor === 0);
+        if (typeof t.rule.min === 'number') ok = ok && (Number(v) >= t.rule.min);
+        if (typeof t.rule.max === 'number') ok = ok && (Number(v) <= t.rule.max);
+        h.verdict = ok ? 'pass' : 'fail'; state.gateLed1 = ok ? 'pass' : 'fail';
+        state.activePyLine = 1;
+        setCausal(ok ? `✓ IGEN: ${v} megfelel a szabálynak` : `✗ NEM: ${v} nem felel meg (Kuka)`, ok ? 'ok' : 'err');
+      }
+      updateActivePyLine();
+      return;
+    }
+
+    // 3. EREDMÉNY LISTA
+    if (key === 'list') {
+      if (!t.listName) { setCausal('Ebben a feladatban nincs lista gyűjtés.', 'warn'); return; }
+
+      // l12: Ha már 3 név van a listában és a robot kezében egy 4. (vagy további) név van,
+      // nem kerül bele a listába, hanem a név helyett azonnal felveszi a kész listát.
+      if (t.id === 'l12' && state.list.length >= 3 && state.robot.holding && state.robot.holding.kind === 'item') {
+        state.robot.holding = {
+          kind: 'bundle',
+          items: state.list.slice(),
+          label: pyStr(state.list)
+        };
+        state.activePyLine = 8;
+        setProgHighlight('l12_pr');
+        updateActivePyLine();
+        setCausal('✓ Már 3 név van a listában — a 4. név helyett felvetted a kész listát! Vidd az OUTBOX-ba.', 'ok');
+        return;
+      }
+
+      if (state.robot.holding) {
+        const h = state.robot.holding;
+        if (h.kind === 'bundle') { setCausal('Ez már a kész lista! Vidd az OUTBOX-ba.', 'warn'); return; }
+        if (!h.g1Tested) { setCausal('✗ Előbb vizsgáld meg a FELTÉTEL kapunál!', 'err'); return; }
+        if (h.verdict === 'fail' || h.verdict === 'stop' || h.verdict === 'invalid' || h.verdict === 'dup') {
+          setCausal('✗ Ez az elem nem kerülhet a listába! Dobd a Kukába.', 'err'); return;
+        }
+        if (h.verdict === 'append_then_print') {
+          state.list.push(h.value); state.robot.holding = null; state.bundleReady = true;
+          state.activePyLine = 7; setProgHighlight('m13_app');
+          logTerm(`szinek.append("${h.value}")`, 'c-in');
+          setCausal('✓ Hozzáadva a kiértékelés után! Vedd fel a kész listát.', 'ok');
+        } else if (h.verdict === 'delete_target') {
+          const cel = Number(h.value);
+          state.robot.holding = null;
+          setProgHighlight('m2_rm');
+          setCausal(`Törlés folyamatban: while ${cel} in szamok...`, 'info');
+          startM2AnimatedDelete(cel);
+          return;
+        } else {
+          state.list.push(h.value);
+          if (t.sortOnInsert) state.list.sort((a, b) => a - b);
+          state.robot.holding = null;
+          logTerm(`${t.listName}.append(${pyStr(h.value)})`, 'c-in');
+          if (t.id === 'b22') { state.activePyLine = 4; setProgHighlight('b22_app'); }
+          else if (t.id === 's13') { state.activePyLine = 5; setProgHighlight('s13_app'); }
+          else if (t.id === 'l11') { state.activePyLine = 5; setProgHighlight('l11_ap'); }
+          else if (t.id === 'l12') { state.activePyLine = 5; setProgHighlight('l12_ap'); }
+          else if (t.id === 'l3') { state.activePyLine = 5; setProgHighlight('l3_if'); }
+          else if (t.id === 'l21' || t.id === 'l22') state.activePyLine = 7;
+          else if (t.id === 'm3') {
+            state.activePyLine = 20; setProgHighlight('m3_pr');
+            const s = state.sortMode === 'hu' ? sortLettersHu(state.list) : sortLettersPythonUnicode(state.list);
+            pushOut(pyStr(s));
+          }
+          if (t.id === 'l12' && state.list.length >= 3) {
+            // Az INBOX maradék neveit NEM töröljük ki: kivehetők maradnak, de a feltétel kapu elutasítja őket.
+            state.loopEnded = true;
+            state.activePyLine = 7; setProgHighlight('l12_msg');
+            if (!state.l12LimitMsgShown) {
+              state.l12LimitMsgShown = true;
+              pushOut('Már nincs lehetőség újabb adat bevitelére.');
+              logTerm('Már nincs lehetőség újabb adat bevitelére.', 'c-sys');
+            }
+            setCausal('Már nincs lehetőség újabb adat bevitelére. Vedd fel a listát (vagy teszteld a következő névvel a kaput)!', 'warn');
+          } else {
+            setCausal(t.sourceList ? '✓ Hozzáadva! Menj a FORRÁS LISTÁHOZ a következő elemért.' : '✓ Hozzáadva! Menj az INBOX-hoz a következő elemért.', 'ok');
+          }
+        }
+        updateActivePyLine();
+        burst(425, 398, '#39a16d', 10);
+        return;
+      }
+
+      // Kész lista felvétele — kijátszási rések lezárva!
+      const requiresBundle = (t.id === 'm11' || t.id === 'm12' || t.id === 'm13' || t.id === 'm2');
+      if (requiresBundle && !state.bundleReady) {
+        setCausal('✗ Előbb hajts végre egy érvényes műveletet a kapunál (és listánál)!', 'err');
+        return;
+      }
+      if (state.loopEnded || state.bundleReady || (!requiresBundle && !t.cyclicInput && !hasRemainingSource(t))) {
+        const outArr = t.id === 'm3'
+          ? (state.sortMode === 'hu' ? sortLettersHu(state.list) : sortLettersPythonUnicode(state.list))
+          : state.list.slice();
+        const label = (t.id === 'm11' || t.id === 'm12' || t.id === 'm13') ? outArr.join(', ') : pyStr(outArr);
+        state.robot.holding = { kind: 'bundle', items: outArr, label };
+        setCausal('✓ Kész lista felvéve! Vidd az OUTBOX-ba.', 'ok');
+      } else {
+        setCausal('⚠ Még van feldolgozatlan elem! Előbb dolgozd fel (vagy küldj Üres ENTER-t).', 'warn');
+      }
+      return;
+    }
+
+    // 4. KUKA
+    if (key === 'trash') {
+      if (!state.robot.holding) { setCausal('✗ holding = None — nincs mit kidobni!', 'err'); return; }
+      const h = state.robot.holding;
+      if (h.kind === 'bundle') { setCausal('✗ Ne dobd ki a kész listát! Vidd az OUTBOX-ba.', 'err'); return; }
+      if (!h.g1Tested) { setCausal('✗ Előbb vizsgáld meg a kapunál!', 'err'); return; }
+      if (h.verdict === 'pass' || h.verdict === 'append_then_print' || h.verdict === 'delete_target') {
+        setCausal('✗ Ez az elem megfelelt — nem kidobandó!', 'err'); return;
+      }
+      const verdict = h.verdict;
+      state.robot.holding = null;
+      burst(695, 405, '#b44437', 12);
+
+      if (verdict === 'stop') {
+        if (t.id === 'l11' || t.id === 'l12' || t.id === 'm3') state.activePyLine = 4;
+        else if (t.id === 'l21' || t.id === 'l22') state.activePyLine = 5;
+        else if (t.id === 's12') state.activePyLine = 3;
+      } else if (t.id === 'l21' || t.id === 'l22') {
+        state.activePyLine = 6;
+      } else if (t.id === 'm3') {
+        state.activePyLine = verdict === 'invalid' ? 6 : 20;
+        // Szinkron a Python-tükörrel: ismétlődés után is kiírja a rendezett listát!
+        if (verdict === 'dup') {
+          const s = state.sortMode === 'hu' ? sortLettersHu(state.list) : sortLettersPythonUnicode(state.list);
+          pushOut(pyStr(s));
+        }
+      }
+      updateActivePyLine();
+
+      if (verdict === 'stop') {
+        if (t.id === 's12' && state.s12Analyzed === 0) {
+          setCausal('⚠ Legalább 1 valódi mondatot elemezz ki a kilépés előtt! Írj be egy mondatot a terminálba.', 'warn');
+          return;
+        }
+        state.loopEnded = true;
+        if (t.id === 'm3') {
+          // A Python kódban a ciklus után nincs extra print -> itt fejezzük be!
+          completeTask();
+          return;
+        }
+        if (t.listName) setCausal('⊘ Ciklus vége! Vedd fel a kész listát az EREDMÉNY állomásról.', 'warn');
+        else completeTask();
+      } else {
+        setCausal('⊘ Kidobva a Kukába.', 'info');
+        checkStreamCompletion(t);
+      }
+      return;
+    }
+
+    // 5. OUTBOX
+    if (key === 'outbox') {
+      if (!state.robot.holding) {
+        setCausal('✗ holding = None — előbb vegyél fel elemet vagy a kész listát!', 'err');
+        return;
+      }
+      const h = state.robot.holding;
+      if (h.kind === 'bundle') {
+        pushOut(h.label);
+        if (t.id === 'l3') pushOut(`Elemszám: ${h.items.length}`);
+        if (t.id === 'm4') pushOut(`Eredeti változatlan: ${pyStr(state.inbox)}`);
+        state.robot.holding = null;
+        state.activePyLine = t.id === 'm4' ? 3 : getActivePyCode(t).length - 1;
+        if (t.id === 'l12') setProgHighlight('l12_pr');
+        else if (t.id === 'm12') setProgHighlight('m12_pr');
+        else if (t.id === 'm13') setProgHighlight('m13_pr');
+        else if (t.id === 'm4') setProgHighlight('m4_pr');
+        updateActivePyLine();
+        completeTask();
+        return;
+      }
+      if (t.mode === 'collect' || t.mode === 'append_then_print' || t.mode === 'delete_target') {
+        setCausal('✗ Ez olyan lenne, mintha a ciklusban print(elem) állna! Itt előbb az EREDMÉNY listába kell gyűjteni.', 'err');
+        return;
+      }
+      if (!h.g1Tested || (t.dualGate && !h.g2Tested)) {
+        setCausal('✗ Kapu megkerülése tilos! Előbb vizsgáld meg az összes Feltétel kapunál.', 'err');
+        return;
+      }
+      if (h.verdict !== 'pass') {
+        setCausal('✗ Ez nem felelt meg a feltételnek — dobd a Kukába!', 'err');
+        return;
+      }
+      pushOut(h.outOverride || String(h.value));
+      state.robot.holding = null;
+      if (t.id === 's11' && !h.isEmptyInput) state.s11Analyzed++;
+      if (t.id === 's12') state.s12Analyzed++;
+      if (h.pyKindLine >= 0) state.activePyLine = h.pyKindLine;
+      else state.activePyLine = getActivePyCode(t).length - 1;
+      updateActivePyLine();
+      setCausal(h.isEmptyInput ? '✓ Üres bemenet kiírva. Most elemezz ki egy valódi mondatot is!' : '✓ Leadva az OUTBOX-ba!', 'ok');
+      checkStreamCompletion(t);
+    }
+  }
+
+  /* =====================================================================
+   * 7. PROGRAM (BLOKKOK) FUTTATÓ — VALÓS HIBA-SZIMULÁCIÓVAL
+   * ===================================================================== */
+  function simulateTrapOutcome(trapCode) {
+    const t = getTask();
+    els.outConsole.innerHTML = '';
+    state.outputs = [];
+    if (trapCode === 'for_remove') {
+      startM2ForTrapDemo();
+      return;
+    }
+    const demos = {
+      range_40: {
+        got: '3, 6, ..., 36 (a 39 kimaradt!)',
+        exp: '1..40 vizsgálata → range(1, 41) kell a zárt [1; 40] intervallumhoz.'
+      },
+      case_t: {
+        got: 'tojás, tép (hiányzik: Tamás, Tesla!)',
+        exp: 'tojás, Tamás, tép, Tesla → használd a .lower().startswith("t") formát!'
+      },
+      print_in_loop: {
+        got: 'tojás | Tamás | tép | Tesla (egyesével kiírva, lista nélkül)',
+        exp: '["tojás", "Tamás", "tép", "Tesla"] → eredmeny.append(szo) kell a ciklusba!'
+      },
+      print_list_each_step: {
+        got: '["tojás"] → ["tojás","Tamás"] → ... (minden körben kiírva!)',
+        exp: 'A print(eredmeny) a ciklus UTÁN (behúzás nélkül) álljon!'
+      },
+      or_instead_and: {
+        got: '4, 6, 9, 12, 15, 18, 24 (a 4, 9, 15 is átment!)',
+        exp: '6, 12, 18, 24 → mindkét feltételhez "and" operátor kell!'
+      },
+      le_3: {
+        got: '["Anna", "Béla", "Csaba", "Dóra"] (4 nevet kért be!)',
+        exp: 'Legfeljebb 3 név → while len(nevek) < 3: kell!'
+      },
+      and_a_A: {
+        got: '[] (üres lista — egy betű nem lehet egyszerre "a" ÉS "A"!)',
+        exp: '["alma", "Alma", "asztal", "Autó"] → "or" operátor kell!'
+      },
+      no_strip: {
+        got: '"Szia! " → hiányzó/ismeretlen jel (az utolsó karakter szóköz volt!)',
+        exp: '"Szia! " → felkiáltó → használd a .strip() metódust!'
+      },
+      gt_5: {
+        got: '["Python", "nagyon", "hasznos", "eszköz"] (a "lista" kimaradt!)',
+        exp: '["Python", "lista", "nagyon", "hasznos", "eszköz"] → >= 5 kell!'
+      },
+      single_remove: {
+        got: 'Csak az ELSŐ találat törlődött, a többi duplikátum bent maradt!',
+        exp: 'Összes törléséhez while cel in szamok: szamok.remove(cel) kell!'
+      },
+      sort_returns_none: {
+        got: 'uj_lista == None (a .sort() helyben rendez és None-t ad vissza!)',
+        exp: 'uj_lista = sorted(pontok) → új rendezett listát ad vissza!'
+      }
+    };
+    const d = demos[trapCode];
+    if (d) {
+      pushOut('HIBÁS FUTÁS: ' + d.got);
+      logTerm(`[HIBÁS FUTÁS] Kapott: ${d.got}`, 'c-err');
+      logTerm(`[ELVÁRT] ${d.exp}`, 'c-sys');
+      setCausal(`✗ Hibás futási eredmény! ${d.exp}`, 'err');
+    } else {
+      setCausal('✗ A választott blokk hibás eredményt adott.', 'err');
+    }
+  }
+
+  function validateUserProgram(t, prog) {
+    if (prog.length === 0) {
+      setCausal('⚠ Előbb adj hozzá blokkokat a programhoz!', 'warn');
+      return false;
+    }
+    for (let i = 0; i < prog.length; i++) {
+      const def = (t.blocks || []).find(b => b.id === prog[i]);
+      if (def && def.trap) {
+        state.progRunning = false;
+        els.btnProgStop.disabled = true; els.btnProgRun.disabled = false;
+        simulateTrapOutcome(def.trap);
+        return false;
+      }
+    }
+    // Speciális sorrend-szimuláció m13-ban (korai append)
+    if (t.id === 'm13') {
+      const iCnt = prog.indexOf('m13_cnt');
+      const iApp = prog.indexOf('m13_app');
+      if (iCnt !== -1 && iApp !== -1 && iApp < iCnt) {
+        pushOut('HIBÁS FUTÁS: .append() előbb futott → .count() 1-gyel többet adott!');
+        logTerm('[HIBÁS FUTÁS] Ha az append() a count() előtt van, a darabszám 1-gyel nagyobb és sosem 0!', 'c-err');
+        setCausal('✗ Hibás sorrend: előbb .count() kiértékelés, és csak UTÁNA .append()!', 'err');
+        return false;
+      }
+    }
+    const sols = t.solutions || (t.solution ? [t.solution] : []);
+    if (sols.length > 0) {
+      const match = sols.some(sol => sol.length === prog.length && sol.every((id, idx) => id === prog[idx]));
+      if (!match) {
+        setCausal('✗ A blokkok sorrendje vagy száma még nem teljes/helyes. Ellenőrizd a sorrendet!', 'err');
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function validateAndRunUserProgram() {
+    const t = getTask();
+    const prog = state.userBlocks[t.id] || [];
+    if (state.phase === 'done') { setCausal('A feladat már kész. Újrafuttatáshoz: Visszaállítás.', 'info'); return; }
+    if (!validateUserProgram(t, prog)) return;
+    state.progRunning = true;
+    state.progStepping = false;
+    state.progTimer = 0.05;
+    els.btnProgStop.disabled = false;
+    els.btnProgRun.disabled = true;
+    state.progIdx = 0;
+    renderProgramPanel();
+    setCausal('Program futtatása elindult…', 'info');
+  }
+
+  function autoStepOnce() {
+    const t = getTask(), sts = getStations(t);
+    if (state.phase === 'done' || state.m2Deleting || state.m2TrapDemo) return;
+    if (!state.robot.holding) {
+      if ((state.loopEnded || state.bundleReady) && t.listName) {
+        state.autoWalk = { x: sts.list.x, y: sts.list.y, onArrive: () => dispatchStationInteraction('list') };
+      } else if (hasRemainingSource(t)) {
+        state.autoWalk = { x: sts.inbox.x, y: sts.inbox.y, onArrive: () => dispatchStationInteraction('inbox') };
+      } else if (t.listName && !t.cyclicInput && !['m11', 'm12', 'm13', 'm2'].includes(t.id)) {
+        state.loopEnded = true;
+        state.autoWalk = { x: sts.list.x, y: sts.list.y, onArrive: () => dispatchStationInteraction('list') };
+      } else {
+        // Végtelen üresjárat megelőzése (b1, s12, inputra váró pályák)
+        state.progRunning = false;
+        els.btnProgStop.disabled = true;
+        els.btnProgRun.disabled = false;
+        checkStreamCompletion(t);
+        if (state.phase !== 'done' && !state.b1SampleDone) {
+          setCausal('⏸ A program megállt, mert új bemenetre (vagy Üres ENTER-re) vár.', 'warn');
+        }
+      }
+      return;
+    }
+    const h = state.robot.holding;
+    if (h.kind === 'bundle') {
+      state.autoWalk = { x: sts.outbox.x, y: sts.outbox.y, onArrive: () => dispatchStationInteraction('outbox') };
+      return;
+    }
+    if (t.dualGate) {
+      if (!h.g1Tested) { state.autoWalk = { x: sts.gate1.x, y: sts.gate1.y, onArrive: () => dispatchStationInteraction('gate1') }; return; }
+      if (h.g1Pass && !h.g2Tested) { state.autoWalk = { x: sts.gate2.x, y: sts.gate2.y, onArrive: () => dispatchStationInteraction('gate2') }; return; }
+    } else if (!h.g1Tested) {
+      state.autoWalk = { x: sts.gate.x, y: sts.gate.y, onArrive: () => dispatchStationInteraction('gate') };
+      return;
+    }
+    if (h.verdict === 'fail' || h.verdict === 'stop' || h.verdict === 'invalid' || h.verdict === 'dup') {
+      state.autoWalk = { x: sts.trash.x, y: sts.trash.y, onArrive: () => dispatchStationInteraction('trash') };
+    } else if (h.verdict === 'append_then_print' || h.verdict === 'delete_target' || t.mode === 'collect') {
+      state.autoWalk = { x: sts.list.x, y: sts.list.y, onArrive: () => dispatchStationInteraction('list') };
+    } else {
+      state.autoWalk = { x: sts.outbox.x, y: sts.outbox.y, onArrive: () => dispatchStationInteraction('outbox') };
+    }
+  }
+
+  /* =====================================================================
+   * 8. VISSZAUGRÁS-MENTES BILLENTYŰ, ESC FÓKUSZVÁLTÁS & CANVAS RENDER
+   * ===================================================================== */
+  const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD']);
+
+  function updateFocusPill() {
+    const inTerm = document.activeElement === els.termInput;
+    els.focusPill.textContent = inTerm ? 'Fókusz: Terminál' : 'Fókusz: Pálya';
+    els.focusPill.className = 'focus-pill' + (inTerm ? ' term' : '');
+    els.canvasWrap.classList.toggle('focused', !inTerm);
+  }
+  els.termInput.addEventListener('focus', updateFocusPill);
+  els.termInput.addEventListener('blur', updateFocusPill);
+  els.canvasWrap.addEventListener('focus', updateFocusPill);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (document.activeElement === els.termInput) els.canvasWrap.focus();
+      else if (!els.termInput.disabled) els.termInput.focus();
+      updateFocusPill();
+      return;
+    }
+    const tag = (document.activeElement && document.activeElement.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+    if (MOVE_KEYS.has(e.code) || e.code === 'Space') e.preventDefault();
+    if (MOVE_KEYS.has(e.code)) {
+      state.keys[e.code] = true;
+      state.autoWalk = null;
+      if (state.progRunning) {
+        state.progRunning = false;
+        els.btnProgStop.disabled = true; els.btnProgRun.disabled = false;
+      }
+    } else if (e.code === 'Space' || e.code === 'KeyE') {
+      const near = findNearestStation(state.robot.x, state.robot.y, 92);
+      if (near) dispatchStationInteraction(near.key);
+      else setCausal('Menj közelebb egy állomáshoz!', 'info');
+    }
+  });
+
+  window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
+  window.addEventListener('blur', () => { state.keys = {}; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) state.keys = {}; });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    els.canvasWrap.focus(); updateFocusPill();
+    const r = canvas.getBoundingClientRect();
+    const lx = ((e.clientX - r.left) / r.width) * LOGICAL_W;
+    const ly = ((e.clientY - r.top) / r.height) * LOGICAL_H;
+    const st = findNearestStation(lx, ly, 92);
+    if (st) {
+      if (Math.hypot(state.robot.x - st.x, state.robot.y - st.y) < 78) dispatchStationInteraction(st.key);
+      else state.autoWalk = { x: st.x, y: st.y, onArrive: null };
+    } else {
+      state.autoWalk = { x: Math.max(46, Math.min(854, lx)), y: Math.max(58, Math.min(454, ly)), onArrive: null };
+    }
+  });
+
+  document.querySelectorAll('.d-btn[data-dir]').forEach(btn => {
+    const code = btn.dataset.dir;
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault(); state.keys[code] = true; state.autoWalk = null;
+    });
+    const rel = () => { state.keys[code] = false; };
+    btn.addEventListener('pointerup', rel); btn.addEventListener('pointercancel', rel); btn.addEventListener('pointerleave', rel);
+  });
+
+  function resizeCanvas() {
+    const rect = els.canvasWrap.getBoundingClientRect();
+    const s = Math.min(Math.max(260, rect.width - 12) / LOGICAL_W, Math.max(180, rect.height - 12) / LOGICAL_H);
+    const dpr = window.devicePixelRatio || 1;
+    canvas.style.width = Math.floor(LOGICAL_W * s) + 'px';
+    canvas.style.height = Math.floor(LOGICAL_H * s) + 'px';
+    canvas.width = Math.floor(LOGICAL_W * dpr);
+    canvas.height = Math.floor(LOGICAL_H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  new ResizeObserver(resizeCanvas).observe(els.canvasWrap);
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function rr(x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function drawCrate(x, y, label, w = 68, h = 34, fill = '#fcf3de', stroke = '#b07b28', preserveEnd = false, idxBadge = null) {
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(26,35,40,0.18)'; rr(-w/2+2, -h/2+4, w, h, 7); ctx.fill();
+    ctx.fillStyle = fill; rr(-w/2, -h/2, w, h, 7); ctx.fill();
+    ctx.strokeStyle = stroke; ctx.lineWidth = 2.2; ctx.stroke();
+    const s = String(label);
+    let txt = s;
+    let fontSz = 11;
+    if (s.length > 9) {
+      if (preserveEnd) { txt = '…' + s.slice(-9); fontSz = 10; }
+      else { txt = s.slice(0, 8) + '…'; }
+    }
+    ctx.fillStyle = '#1a2328'; ctx.font = `800 ${fontSz}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(txt, 0, 1);
+    if (idxBadge !== null) {
+      ctx.fillStyle = '#1f333b';
+      rr(-w/2 - 2, -h/2 - 8, 22, 13, 4); ctx.fill();
+      ctx.fillStyle = '#f5dc9f'; ctx.font = '800 9px monospace';
+      ctx.fillText(`[${idxBadge}]`, -w/2 + 9, -h/2 - 1.5);
+    }
+    ctx.restore();
+  }
+
+  function update(dt) {
+    state.bobTime += dt;
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt);
+    if (state.speech) { state.speech.timer -= dt; if (state.speech.timer <= 0) state.speech = null; }
+
+    let ix = 0, iy = 0;
+    if (state.keys['ArrowLeft'] || state.keys['KeyA']) ix -= 1;
+    if (state.keys['ArrowRight'] || state.keys['KeyD']) ix += 1;
+    if (state.keys['ArrowUp'] || state.keys['KeyW']) iy -= 1;
+    if (state.keys['ArrowDown'] || state.keys['KeyS']) iy += 1;
+
+    if (ix !== 0 || iy !== 0) {
+      const l = Math.hypot(ix, iy);
+      state.robot.x = Math.max(46, Math.min(854, state.robot.x + (ix / l) * 280 * dt));
+      state.robot.y = Math.max(58, Math.min(454, state.robot.y + (iy / l) * 280 * dt));
+      state.autoWalk = null;
+      if (ix !== 0) state.robot.facing = ix > 0 ? 1 : -1;
+    } else if (state.autoWalk) {
+      const dx = state.autoWalk.x - state.robot.x, dy = state.autoWalk.y - state.robot.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 6) {
+        state.robot.x = state.autoWalk.x; state.robot.y = state.autoWalk.y;
+        const cb = state.autoWalk.onArrive; state.autoWalk = null;
+        if (cb) cb();
+      } else {
+        const sp = 240 * parseFloat(els.selSpeed.value || 3) * 0.55;
+        const step = Math.min(dist, sp * dt);
+        state.robot.x = Math.max(46, Math.min(854, state.robot.x + (dx / dist) * step));
+        state.robot.y = Math.max(58, Math.min(454, state.robot.y + (dy / dist) * step));
+        if (Math.abs(dx) > 2) state.robot.facing = dx > 0 ? 1 : -1;
+      }
+    }
+
+    if (state.progRunning && !state.autoWalk && state.phase !== 'done' && !state.m2Deleting && !state.m2TrapDemo) {
+      state.progTimer -= dt;
+      if (state.progTimer <= 0) {
+        state.progTimer = 0.45 / parseFloat(els.selSpeed.value || 3);
+        autoStepOnce();
+      }
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 200 * dt;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+  }
+
+  function render() {
+    const t = getTask(), sts = getStations(t);
+    const preserveEnd = t.id === 's11' || t.id === 's12';
+    ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    // Pergamen padló finom ráccsal
+    ctx.fillStyle = '#f5efe2'; ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    ctx.strokeStyle = '#e6dbc6'; ctx.lineWidth = 1;
+    for (let x = 0; x <= LOGICAL_W; x += 45) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, LOGICAL_H); ctx.stroke(); }
+    for (let y = 0; y <= LOGICAL_H; y += 45) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(LOGICAL_W, y); ctx.stroke(); }
+    ctx.strokeStyle = '#1f333b'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, LOGICAL_W - 8, LOGICAL_H - 8);
+
+    // Segítő padlógyűrű (alapértelmezetten kikapcsolva)
+    if (state.floorRing && state.phase !== 'done' && !state.m2TrapDemo) {
+      let rTarget = null;
+      if (!state.robot.holding) {
+        rTarget = ((state.loopEnded || state.bundleReady || (t.sourceList && !hasRemainingSource(t))) && t.listName) ? sts.list : sts.inbox;
+      } else if (state.robot.holding.kind === 'bundle') {
+        rTarget = sts.outbox;
+      } else if (!state.robot.holding.g1Tested) {
+        rTarget = sts.gate1 || sts.gate;
+      } else if (t.dualGate && state.robot.holding.g1Pass && !state.robot.holding.g2Tested) {
+        rTarget = sts.gate2;
+      } else if (['fail', 'stop', 'invalid', 'dup'].includes(state.robot.holding.verdict)) {
+        rTarget = sts.trash;
+      } else if (t.listName && (state.robot.holding.verdict === 'append_then_print' || state.robot.holding.verdict === 'delete_target' || t.mode === 'collect')) {
+        rTarget = sts.list;
+      } else {
+        rTarget = sts.outbox;
+      }
+      if (rTarget) {
+        const pulse = 3 + Math.sin(state.bobTime * 5) * 3;
+        ctx.strokeStyle = 'rgba(201,138,46,0.55)'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+        ctx.beginPath(); ctx.ellipse(rTarget.x, rTarget.y, rTarget.w/2 + pulse, rTarget.h/2 + pulse, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // INBOX vagy FORRÁS LISTA (nem romboló for-ciklus olvasófejjel!)
+    const inS = sts.inbox;
+    ctx.fillStyle = '#1f333b'; rr(inS.x - inS.w/2, inS.y - inS.h/2, inS.w, inS.h, 11); ctx.fill();
+    ctx.fillStyle = '#1a2328'; ctx.font = '900 11px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(inS.label, inS.x, inS.y - inS.h/2 - 11);
+
+    if (t.sourceList) {
+      // Ablak a forráslistára, hogy látszódjon a már olvasott elem és a mozgó ▶ kurzor
+      const startIdx = Math.max(0, Math.min(state.sourceIdx - 1, Math.max(0, state.inbox.length - 3)));
+      const slice = state.inbox.slice(startIdx, startIdx + 3);
+      slice.forEach((v, k) => {
+        const realIdx = startIdx + k;
+        const cy = inS.y - 46 + k * 48;
+        const done = realIdx < state.sourceIdx;
+        const curr = realIdx === state.sourceIdx;
+        ctx.save();
+        if (done) ctx.globalAlpha = 0.48;
+        drawCrate(inS.x + 4, cy, showSpaces(v), 84, 34, curr ? '#ffe9b3' : '#fcf3de', curr ? '#e6a844' : '#7b939e', false, realIdx);
+        ctx.restore();
+        if (curr) {
+          ctx.fillStyle = '#e6a844'; ctx.font = '900 12px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillText('▶', inS.x - inS.w/2 + 4, cy);
+        }
+      });
+      ctx.fillStyle = '#f5dc9f'; ctx.font = '800 10px monospace'; ctx.textAlign = 'center';
+      ctx.fillText(`i=${Math.min(state.sourceIdx, state.inbox.length)}/${state.inbox.length}`, inS.x, inS.y + inS.h/2 + 13);
+    } else {
+      state.inbox.slice(0, 3).forEach((v, i) => {
+        drawCrate(inS.x, inS.y - 46 + i * 46, v === '' ? '[ENTER]' : showSpaces(v), 88, 36, '#fcf3de', '#b07b28', preserveEnd);
+      });
+    }
+
+    // OUTBOX
+    const outS = sts.outbox;
+    ctx.fillStyle = state.phase === 'done' ? '#1c4d34' : '#1f333b';
+    rr(outS.x - outS.w/2, outS.y - outS.h/2, outS.w, outS.h, 11); ctx.fill();
+    ctx.strokeStyle = state.phase === 'done' ? '#39a16d' : '#15242a'; ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.fillStyle = state.phase === 'done' ? '#2b7a52' : '#1a2328';
+    ctx.font = '900 12px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('OUTBOX', outS.x, outS.y - outS.h/2 - 11);
+    if (state.phase === 'done') {
+      ctx.fillStyle = '#2b7a52'; rr(outS.x - 42, outS.y - 16, 84, 32, 8); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '900 13px monospace'; ctx.textBaseline = 'middle';
+      ctx.fillText('✓ KÉSZ', outS.x, outS.y);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.font = '900 30px monospace'; ctx.textBaseline = 'middle';
+      ctx.fillText('➔', outS.x, outS.y);
+    }
+
+    // Kapuk
+    const drawGate = (st, led) => {
+      const col = led === 'pass' ? '#2b7a52' : (led === 'fail' ? '#b44437' : (led === 'stop' ? '#c98a2e' : '#1f333b'));
+      const badge = led === 'pass' ? '✓ IGEN' : (led === 'fail' ? '✗ NEM' : (led === 'stop' ? '⊘ VÉGE' : st.label));
+      ctx.fillStyle = led === 'pass' ? 'rgba(43,122,82,0.16)' : (led === 'fail' ? 'rgba(180,68,55,0.16)' : 'rgba(31,51,59,0.08)');
+      rr(st.x - st.w/2, st.y - st.h/2, st.w, st.h, 13); ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = col; rr(st.x - st.w/2, st.y - st.h/2 - 22, st.w, 22, 6); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '800 10.5px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(badge, st.x, st.y - st.h/2 - 11);
+    };
+    if (t.dualGate) { drawGate(sts.gate1, state.gateLed1); drawGate(sts.gate2, state.gateLed2); }
+    else drawGate(sts.gate, state.gateLed1);
+
+    // EREDMÉNY lista (2x5 rács, [0], [1]... indexcímkékkel + >10 elem jelzéssel!)
+    if (sts.list) {
+      const lS = sts.list;
+      ctx.fillStyle = 'rgba(43,122,82,0.11)'; rr(lS.x - lS.w/2, lS.y - lS.h/2, lS.w, lS.h, 11); ctx.fill();
+      ctx.strokeStyle = (state.loopEnded || state.bundleReady) ? '#2b7a52' : '#416270';
+      ctx.lineWidth = 2.8; ctx.setLineDash([7, 5]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#1f333b'; ctx.font = '900 11px monospace'; ctx.textAlign = 'left';
+      ctx.fillText(`EREDMÉNY: ${t.listName} (${state.list.length} elem)`, lS.x - lS.w/2 + 8, lS.y - lS.h/2 - 9);
+      const dispList = state.m2TrapDemo ? state.m2TrapDemo.list : state.list;
+      const overflow = dispList.length > 10;
+      const visible = overflow ? dispList.slice(0, 9) : dispList;
+      visible.forEach((v, i) => {
+        const pos = getListItemPos(lS, i);
+        const isHi = i === state.m2HighlightIdx;
+        drawCrate(pos.cx, pos.cy, v, 58, 26, isHi ? '#ffdad4' : '#e0f5ea', isHi ? '#d45849' : '#2b7a52', false, i);
+      });
+      if (overflow) {
+        const pos = getListItemPos(lS, 9);
+        drawCrate(pos.cx, pos.cy, `+${dispList.length - 9} további`, 62, 26, '#f5dc9f', '#c98a2e');
+      }
+
+      // Vizuális for-ciklus index-ugrás demó (m2_bad2)
+      if (state.m2TrapDemo) {
+        const d = state.m2TrapDemo;
+        const pPos = getListItemPos(lS, d.ptr);
+        ctx.save();
+        ctx.fillStyle = '#b44437';
+        ctx.font = '900 12px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`▼ i=${d.ptr}`, pPos.cx, pPos.cy - 24);
+        if (d.skipped) {
+          const skPos = getListItemPos(lS, 1);
+          ctx.fillStyle = '#b44437';
+          rr(skPos.cx - 42, skPos.cy + 15, 84, 18, 5); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = '900 10px monospace'; ctx.textBaseline = 'middle';
+          ctx.fillText('ÁTUGORVA!', skPos.cx, skPos.cy + 24);
+        }
+        ctx.restore();
+      }
+    }
+
+    // KUKA
+    const trS = sts.trash;
+    ctx.fillStyle = '#b44437'; rr(trS.x - trS.w/2, trS.y - trS.h/2, trS.w, trS.h, 10); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '900 12px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('KUKA', trS.x, trS.y);
+
+    // Bit robot
+    const sh = state.shake > 0 ? Math.sin(state.bobTime * 60) * 4 : 0;
+    ctx.save(); ctx.translate(state.robot.x + sh, state.robot.y + Math.sin(state.bobTime * 3) * 1.3);
+    ctx.fillStyle = 'rgba(26,35,40,0.18)'; ctx.beginPath(); ctx.ellipse(0, 25, 22, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1a2328'; rr(-19, 12, 38, 11, 5); ctx.fill();
+    ctx.strokeStyle = '#5a7885'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(0, -32); ctx.stroke();
+    ctx.fillStyle = '#c98a2e'; ctx.beginPath(); ctx.arc(0, -34, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1f333b'; rr(-21, -20, 42, 35, 10); ctx.fill();
+    ctx.strokeStyle = '#c98a2e'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#101d22'; rr(-14, -12, 28, 18, 5); ctx.fill();
+    ctx.fillStyle = '#7bf5b8'; ctx.font = '900 10px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('● ●', state.robot.facing * 1.5, -3);
+    if (state.robot.holding) {
+      drawCrate(
+        0, -50,
+        state.robot.holding.kind === 'bundle' ? 'LISTA[]' : state.robot.holding.display,
+        78, 32,
+        state.robot.holding.kind === 'bundle' ? '#d9f5e6' : '#fce8b8',
+        state.robot.holding.kind === 'bundle' ? '#2b7a52' : '#c98a2e',
+        preserveEnd && state.robot.holding.kind !== 'bundle'
+      );
+    }
+    ctx.restore();
+
+    // Beszédbuborék
+    if (state.speech && state.speech.text) {
+      const txt = state.speech.text.length > 56 ? state.speech.text.slice(0, 55) + '…' : state.speech.text;
+      ctx.font = '700 11px monospace';
+      const tw = Math.min(400, ctx.measureText(txt).width + 20);
+      const bx = Math.max(12, Math.min(LOGICAL_W - tw - 12, state.robot.x - tw / 2));
+      const by = Math.max(44, state.robot.y - 98);
+      ctx.fillStyle = 'rgba(21,36,42,0.92)'; rr(bx, by, tw, 24, 7); ctx.fill();
+      ctx.strokeStyle = state.speech.color; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = '#f8f4eb'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(txt, bx + tw / 2, by + 12);
+    }
+
+    // Bal felső élő koordináta-sáv
+    ctx.fillStyle = 'rgba(31,51,59,0.9)'; rr(14, 14, 156, 23, 6); ctx.fill();
+    ctx.fillStyle = '#f5dc9f'; ctx.font = '700 11px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(`Bit: x=${Math.round(state.robot.x)}, y=${Math.round(state.robot.y)}`, 22, 25.5);
+
+    for (const p of state.particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  let lastTs = 0;
+  function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt); render();
+    requestAnimationFrame(loop);
+  }
+
+  /* =====================================================================
+   * 9. JSON VALIDÁCIÓ & AUTOMATIKUS BLOKK-GENERÁLÁS (V9 SÉMA)
+   * ===================================================================== */
+  function validateCustomTasksJson(parsed) {
+    if (!Array.isArray(parsed)) throw new Error('A JSON gyökerének tömbnek ([]) kell lennie.');
+    const builtinIds = new Set(BUILTIN_TASKS.map(t => t.id));
+    const seen = new Set();
+    return parsed.map((raw, idx) => {
+      if (!raw || typeof raw !== 'object') throw new Error(`${idx + 1}. elem: objektumnak kell lennie.`);
+      ['id', 'module', 'title', 'description', 'rule', 'sample'].forEach(k => {
+        if (!(k in raw)) throw new Error(`${idx + 1}. elem: hiányzó kötelező mező (${k}).`);
+      });
+      if (typeof raw.id !== 'string' || !raw.id.trim()) throw new Error(`${idx + 1}. elem: az "id" nem lehet üres.`);
+      if (typeof raw.title !== 'string' || !raw.title.trim()) throw new Error(`${idx + 1}. elem: a "title" nem lehet üres.`);
+      if (typeof raw.description !== 'string' || !raw.description.trim()) throw new Error(`${idx + 1}. elem: a "description" nem lehet üres.`);
+      if (builtinIds.has(raw.id)) throw new Error(`A(z) "${raw.id}" gyári pályaazonosító, nem írható felül.`);
+      if (seen.has(raw.id)) throw new Error(`Dupla pályaazonosító: "${raw.id}".`);
+      seen.add(raw.id);
+      if (!Array.isArray(raw.sample) || raw.sample.length === 0) throw new Error(`${idx + 1}. elem: a "sample" nem üres tömb kell legyen.`);
+
+      const mode = raw.mode || 'stream';
+      if (mode !== 'stream' && mode !== 'collect') throw new Error(`${idx + 1}. elem: a "mode" csak "stream" vagy "collect" lehet.`);
+      if (typeof raw.rule !== 'object' || raw.rule === null) throw new Error(`${idx + 1}. elem: a "rule" objektum kell legyen.`);
+
+      if ('divisor' in raw.rule) {
+        if (!Number.isInteger(raw.rule.divisor) || raw.rule.divisor <= 0) {
+          throw new Error(`${idx + 1}. elem: rule.divisor csak pozitív egész szám lehet.`);
+        }
+      }
+      if ('min' in raw.rule && !Number.isFinite(raw.rule.min)) throw new Error(`${idx + 1}. elem: rule.min véges szám kell legyen.`);
+      if ('max' in raw.rule && !Number.isFinite(raw.rule.max)) throw new Error(`${idx + 1}. elem: rule.max véges szám kell legyen.`);
+      if (typeof raw.rule.min === 'number' && typeof raw.rule.max === 'number' && raw.rule.min > raw.rule.max) {
+        throw new Error(`${idx + 1}. elem: rule.min (${raw.rule.min}) nem lehet nagyobb rule.max-nál (${raw.rule.max}).`);
+      }
+
+      const condParts = [];
+      if (raw.rule.divisor) condParts.push(`n % ${raw.rule.divisor} == 0`);
+      if (typeof raw.rule.min === 'number') condParts.push(`n >= ${raw.rule.min}`);
+      if (typeof raw.rule.max === 'number') condParts.push(`n <= ${raw.rule.max}`);
+      const condText = condParts.length ? condParts.join(' and ') : 'True';
+      const gateLabel = raw.gateLabel || (condParts.length ? condParts.join(' & ').slice(0, 20) : 'FELTÉTEL');
+
+      const listName = mode === 'collect' ? (raw.listName || 'eredmeny') : null;
+      const pyCode = Array.isArray(raw.pyCode) && raw.pyCode.length ? raw.pyCode : (
+        mode === 'collect'
+          ? [`${listName} = []`, `for n in ${pyStr(raw.sample)}:`, `    if ${condText}:`, `        ${listName}.append(n)`, `print(${listName})`]
+          : [`for n in ${pyStr(raw.sample)}:`, `    if ${condText}:`, `        print(n)`]
+      );
+      const blocks = Array.isArray(raw.blocks) && raw.blocks.length ? raw.blocks : (
+        mode === 'collect'
+          ? [
+              { id: `${raw.id}_init`, code: `${listName} = []`, ok: true },
+              { id: `${raw.id}_for`, code: `for n in ${pyStr(raw.sample)}:`, ok: true },
+              { id: `${raw.id}_if`, code: `    if ${condText}:`, ok: true },
+              { id: `${raw.id}_app`, code: `        ${listName}.append(n)`, ok: true },
+              { id: `${raw.id}_pr`, code: `print(${listName})`, ok: true }
+            ]
+          : [
+              { id: `${raw.id}_for`, code: `for n in ${pyStr(raw.sample)}:`, ok: true },
+              { id: `${raw.id}_if`, code: `    if ${condText}:`, ok: true },
+              { id: `${raw.id}_pr`, code: '        print(n)', ok: true }
+            ]
+      );
+      const solutions = Array.isArray(raw.solutions) && raw.solutions.length ? raw.solutions : [blocks.map(b => b.id)];
+
+      return {
+        ...raw,
+        module: 'custom',
+        sourceList: true,
+        mode,
+        listName,
+        gateLabel,
+        pyCode,
+        blocks,
+        solutions,
+        defaultScaff: raw.defaultScaff || 'full'
+      };
+    });
+  }
+
+  /* =====================================================================
+   * 10. ESEMÉNYKEZELŐK
+   * ===================================================================== */
+  els.btnToggleSide.addEventListener('click', () => els.workspace.classList.toggle('sidebar-collapsed'));
+  els.tabManual.addEventListener('click', () => {
+    state.viewMode = 'manual'; els.tabManual.classList.add('active'); els.tabProgram.classList.remove('active');
+    els.pythonView.style.display = 'block'; els.programView.style.display = 'none'; els.scaffTabs.style.display = 'inline-flex';
+    els.rightTitle.textContent = '🐍 PYTHON-TÜKÖR';
+  });
+  els.tabProgram.addEventListener('click', () => {
+    state.viewMode = 'program'; els.tabProgram.classList.add('active'); els.tabManual.classList.remove('active');
+    els.pythonView.style.display = 'none'; els.programView.style.display = 'flex'; els.scaffTabs.style.display = 'none';
+    els.rightTitle.textContent = '🧩 BLOKKÉPÍTŐ';
+  });
+
+  els.btnPythonic.addEventListener('click', () => {
+    state.pythonicMode = !state.pythonicMode;
+    { const t = getTask(); if (t.defaultScaff !== 'full' && !state.blanksSolved[t.id]) state.assistedUsed = true; }
+    els.btnPythonic.textContent = state.pythonicMode ? 'Pythonic' : 'Alap';
+    els.btnPythonic.classList.toggle('active', state.pythonicMode);
+    renderPythonMirror();
+  });
+
+  els.scaffTabs.querySelectorAll('.scaff-btn').forEach(btn => btn.addEventListener('click', () => {
+    const t = getTask();
+    const nextMode = btn.dataset.scaff;
+    if (nextMode === 'full' && state.scaffMode !== 'full' && t.defaultScaff !== 'full' && !state.blanksSolved[t.id]) {
+      state.assistedUsed = true;
+      setCausal('Teljes kód megnyitva (ez a feladat segítséggel teljesítettnek számít).', 'warn');
+    }
+    els.scaffTabs.querySelectorAll('.scaff-btn').forEach(b => b.classList.toggle('active', b === btn));
+    state.scaffMode = nextMode;
+    renderPythonMirror();
+  }));
+  els.btnCheckBlanks.addEventListener('click', checkBlanksAction);
+  els.btnRevealCode.addEventListener('click', () => {
+    const t = getTask();
+    if (t.defaultScaff !== 'full' && !state.blanksSolved[t.id]) state.assistedUsed = true;
+    state.scaffMode = 'full';
+    els.scaffTabs.querySelectorAll('.scaff-btn').forEach(b => b.classList.toggle('active', b.dataset.scaff === 'full'));
+    renderPythonMirror();
+    setCausal('Kód felfedve.', 'warn');
+  });
+
+  els.btnQuizRetry.addEventListener('click', () => {
+    state.quizWrong = false;
+    state.quizShowExp = false;
+    renderQuiz();
+  });
+  els.btnQuizExplain.addEventListener('click', () => {
+    const q = (getTask().quizzes || [])[state.quizIdx];
+    if (q) {
+      els.quizFeedback.textContent = '💡 Magyarázat: ' + q.exp;
+      els.btnQuizExplain.style.display = 'none';
+    }
+  });
+
+  els.btnReset.addEventListener('click', () => resetTask(state.taskId));
+  els.btnSpaceBtn.addEventListener('click', () => {
+    const near = findNearestStation(state.robot.x, state.robot.y, 92);
+    if (near) dispatchStationInteraction(near.key);
+    else setCausal('Menj közelebb egy állomáshoz!', 'info');
+  });
+  els.chkFloorRing.addEventListener('change', e => { state.floorRing = e.target.checked; });
+
+  els.btnSortPy.addEventListener('click', () => {
+    state.sortMode = 'py'; els.btnSortPy.classList.add('active'); els.btnSortHu.classList.remove('active');
+    renderPythonMirror();
+    setCausal('Rendezés: Python sorted() (Unicode kódsorrend).', 'info');
+  });
+  els.btnSortHu.addEventListener('click', () => {
+    
+    { const t = getTask(); if (t.defaultScaff !== 'full' && !state.blanksSolved[t.id]) state.assistedUsed = true; }
+    state.sortMode = 'hu'; els.btnSortHu.classList.add('active'); els.btnSortPy.classList.remove('active');
+    renderPythonMirror();
+    setCausal('Rendezés: Magyar ábécé (a Python-tükör is frissült!).', 'info');
+  });
+
+  els.btnProgRun.addEventListener('click', validateAndRunUserProgram);
+  els.btnProgStep.addEventListener('click', () => {
+    if (state.autoWalk) return; // Védelem: ne írja felül a folyamatban lévő sétát!
+    const t = getTask();
+    const prog = state.userBlocks[t.id] || [];
+    if (!validateUserProgram(t, prog)) return;
+    state.progStepping = true;
+    autoStepOnce();
+    renderProgramPanel();
+  });
+  els.btnProgStop.addEventListener('click', () => {
+    state.progRunning = false; state.progStepping = false; state.autoWalk = null;
+    els.btnProgStop.disabled = true; els.btnProgRun.disabled = false;
+    setCausal('Futtatás leállítva.', 'info');
+  });
+  els.btnLoadSolution.addEventListener('click', () => {
+    const t = getTask();
+    state.assistedUsed = true;
+    const sols = t.solutions || [];
+    state.userBlocks[t.id] = sols[0] ? sols[0].slice() : [];
+    renderProgramPanel();
+    setCausal('Minta megoldás betöltve (segítséggel mód).', 'warn');
+  });
+  els.btnClearProg.addEventListener('click', () => { state.userBlocks[state.taskId] = []; renderProgramPanel(); });
+
+  function pushTerm(v) {
+    const t = getTask();
+    if (t.noEmptyEnter && String(v).trim() === '') {
+      setCausal('⚠ Ebben a feladatban nem adható meg üres érték! Írj be érvényes bemenetet.', 'warn');
+      return;
+    }
+    if (t.allowInput && !t.cyclicInput) {
+      state.inbox = [v];
+      logTerm(`> Saját bemenet: ${v === '' ? '[ENTER]' : showSpaces(v)}`, 'c-in');
+      if (!state.robot.holding) {
+        setCausal(`Saját adat betöltve az INBOX-ba: ${v === '' ? '[ENTER]' : showSpaces(v)}`, 'info');
+      }
+    } else {
+      state.inbox.push(v);
+      logTerm(`> ${v === '' ? '[ENTER]' : showSpaces(v)}`, 'c-in');
+    }
+    els.termInput.value = '';
+  }
+  els.btnSend.addEventListener('click', () => pushTerm(els.termInput.value));
+  els.termInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pushTerm(els.termInput.value); } });
+  els.btnEmptyEnter.addEventListener('click', () => pushTerm(''));
+  els.btnSample.addEventListener('click', () => {
+    const t = getTask();
+    resetDataState(t);
+    state.inbox = (t.sample || []).slice();
+    state.sourceIdx = 0;
+    logTerm('Mintaadat betöltve (állapot visszaállítva).', 'c-sys');
+    setCausal('Mintaadat betöltve!', 'info');
+  });
+  els.btnReroll.addEventListener('click', () => {
+    const t = getTask();
+    resetDataState(t);
+    if (t.id === 'l3') {
+      state.inbox = Array.from({ length: 10 }, () => randInt(0, 50));
+      logTerm(`Újrasorsolva: ${pyStr(state.inbox)}`, 'c-sys');
+    }
+    if (t.id === 'm2') {
+      state.inbox = [randInt(1, 3)];
+    }
+    setCausal('Új véletlen adatok sorsolva!', 'info');
+  });
+  els.btnFast40.addEventListener('click', () => {
+    if (!state.b1SampleDone) return;
+    els.outConsole.innerHTML = ''; state.outputs = [];
+    for (let n = 1; n <= 40; n++) {
+      if (n % 3 === 0) pushOut(String(n));
+    }
+    logTerm('[1; 40] gyorsfuttatás kész: 13 találat (3..39), 40 elutasítva (40 % 3 == 1).', 'c-ok');
+    completeTask();
+  });
+
+  els.btnCopyPy.addEventListener('click', () => {
+    const code = getActivePyCode(getTask()).join('\n');
+    copyTextSafe(code).then(() => setCausal('Python-kód másolva a vágólapra!', 'ok'));
+  });
+  els.btnNextTask.addEventListener('click', () => {
+    const all = allTasks();
+    const idx = all.findIndex(t => t.id === state.taskId);
+    resetTask(all[(idx + 1) % all.length].id);
+  });
+
+  els.btnCopySummary.addEventListener('click', () => {
+    const all = allTasks();
+    let doneTasks = 0, doneQuizzes = 0, totalQuizzes = 0;
+    const lines = all.map(t => {
+      const p = persist.progress[t.id];
+      if (p) doneTasks++;
+      const status = p === 'self' ? 'Önálló ★' : (p === 'pending_blank' ? 'Vázlat hátravan ✎' : (p === 'assisted' ? 'Segítséggel ◐' : '—'));
+      const qTotal = (t.quizzes || []).length;
+      const qSolved = (persist.quizProgress[t.id] || []).length;
+      if (qTotal > 0) {
+        totalQuizzes++;
+        if (qSolved >= qTotal) doneQuizzes++;
+      }
+      const qTxt = qTotal > 0 ? ` | Kvíz: ${qSolved}/${qTotal}${qSolved >= qTotal ? ' 🧠' : ''}` : '';
+      return `- ${t.short || t.title}: ${status}${qTxt}`;
+    });
+    lines.push(`Összesen: ${doneTasks}/${all.length} pálya kész | ${doneQuizzes}/${totalQuizzes} kvíz teljesítve`);
+    copyTextSafe('ListaBot v9 Haladás:\n' + lines.join('\n')).then(() => setCausal('Tanári összegzés másolva a vágólapra!', 'ok'));
+  });
+  els.btnClearProgress.addEventListener('click', () => { els.confirmClearRow.style.display = 'flex'; });
+  els.btnConfirmClearNo.addEventListener('click', () => { els.confirmClearRow.style.display = 'none'; });
+  els.btnConfirmClearYes.addEventListener('click', () => {
+    persist.progress = {}; persist.quizDone = {}; persist.quizProgress = {}; persist.assisted = {}; savePersist();
+    state.blanksSolved = {}; state.blankDrafts = {}; state.blankStatus = {}; state.userBlocks = {};
+    els.confirmClearRow.style.display = 'none';
+    renderModules(); resetTask(state.taskId);
+  });
+
+  // JSON Pályaszerkesztő
+  els.btnOpenJson.addEventListener('click', () => {
+    els.jsonTa.value = JSON.stringify(persist.customTasks, null, 2);
+    els.jsonErr.style.display = 'none';
+    els.jsonOverlay.classList.remove('hidden');
+  });
+  els.btnCloseJson.addEventListener('click', () => els.jsonOverlay.classList.add('hidden'));
+  els.btnJsonTpl.addEventListener('click', () => {
+    const arr = [{
+      id: 'custom_' + Date.now(), module: 'custom', short: 'Saját: %5 [10;50]',
+      title: 'Saját feladat — 5-tel osztható számok [10; 50] között',
+      description: 'Vidd az OUTBOX-ba az 5-tel osztható, 10 és 50 közötti számokat!',
+      rule: { divisor: 5, min: 10, max: 50 }, mode: 'stream', gateLabel: '%5 & 10..50',
+      sample: [5, 10, 12, 25, 50, 60]
+    }];
+    els.jsonTa.value = JSON.stringify(arr, null, 2);
+    els.jsonErr.style.display = 'none';
+  });
+  els.btnJsonSave.addEventListener('click', () => {
+    try {
+      const parsed = JSON.parse(els.jsonTa.value);
+      const validated = validateCustomTasksJson(parsed);
+      persist.customTasks = validated; savePersist();
+      els.jsonErr.style.display = 'none';
+      renderModules();
+      setCausal('✓ Saját JSON pályák sikeresen elmentve!', 'ok');
+    } catch (err) {
+      els.jsonErr.textContent = '✗ Hiba: ' + err.message;
+      els.jsonErr.style.display = 'block';
+    }
+  });
+  els.btnJsonCopy.addEventListener('click', () => copyTextSafe(els.jsonTa.value));
+  els.btnJsonExport.addEventListener('click', () => {
+    try {
+      const parsed = JSON.parse(els.jsonTa.value);
+      const validated = validateCustomTasksJson(parsed);
+      els.jsonErr.style.display = 'none';
+      const blob = new Blob([JSON.stringify(validated, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'listabot_v9_palyak.json';
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      els.jsonErr.textContent = '✗ Export hiba: ' + err.message;
+      els.jsonErr.style.display = 'block';
+    }
+  });
+  els.btnJsonImport.addEventListener('click', () => els.jsonFileInp.click());
+  els.jsonFileInp.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      els.jsonTa.value = String(reader.result || '');
+      els.jsonErr.style.display = 'none';
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+  els.btnJsonClearCustom.addEventListener('click', () => {
+    persist.customTasks = []; savePersist();
+    els.jsonTa.value = '[]';
+    renderModules();
+    resetTask('b1');
+  });
+
+  // Indítás
+  window.onload = function () {
+    resetTask('b1');
+    requestAnimationFrame(loop);
+  };
+})();
+</script>
+<style>
+#tuOv{position:fixed;inset:0;z-index:99998}
+#tuSpot{position:fixed;z-index:99999;border-radius:10px;pointer-events:none;box-shadow:0 0 0 9999px rgba(5,12,15,.72),0 0 0 3px #e0a53c;transition:all .25s}
+#tuCard{position:fixed;z-index:100000;width:min(360px,calc(100vw - 24px));background:#17303a;color:#eef3f0;border:2px solid #e0a53c;border-radius:12px;padding:14px 16px;font:15px/1.5 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#tuCard h3{margin:0 0 6px;font-size:1.05rem;color:#f2c068}
+#tuCard p{margin:0 0 12px}
+#tuCard .tuRow{display:flex;gap:8px;align-items:center}
+#tuCard button,#tuHelp{font:inherit;font-weight:700;border:0;border-radius:8px;padding:7px 13px;cursor:pointer;background:#2c4b57;color:#eef3f0}
+#tuCard button.pri{background:#e0a53c;color:#1b1405}
+#tuCard button:focus-visible,#tuHelp:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#tuCard .tuCnt{margin-left:auto;font-size:.85rem;opacity:.75}
+#tuHelp{position:fixed;right:14px;bottom:14px;z-index:9000;border-radius:50%;width:40px;height:40px;padding:0;background:#e0a53c;color:#1b1405;font-size:1.2rem}
+</style>
+<script>
+(function(){
+  var S=[
+   {t:'Üdv a ListaBotban!',x:'Itt a Python listák működését játékkal gyakorolhatod: egy robot viszi az adatokat a bemenettől a listáig és a kimenetig. Végigvezetlek a lehetőségeken.'},
+   {s:'#moduleList',t:'Feladatok',x:'Bal oldalon a SuliPy-témákhoz kapcsolódó 18 feladat van négy modulban. Kattints egyre a váltáshoz.'},
+   {s:'#taskDesc',t:'A feladat leírása',x:'Itt olvasod, mit kell megoldani. Az alatta lévő sárga sáv a gyakori kezdőcsapdára figyelmeztet.'},
+   {s:'#canvasWrap',t:'A játéktér',x:'Mozgasd a robotot a nyilakkal vagy a WASD-vel, vagy kattints a célra. A Space (vagy E) vagy egy kattintás a műveletet végzi: felvesz, átad, lead. Az adat útja: INBOX → kapu (a feltétel) → lista vagy kuka → OUTBOX.'},
+   {s:'#termInput',t:'Adatbevitel',x:'Írj be értéket a terminálba, és küldd el. A „Mintaadat” gomb kész adatot tölt be, az „Üres ENTER” a ciklusok befejezésére való.'},
+   {s:'#outConsole',t:'Kimenet',x:'Ide kerül mindaz, amit a program a print-tel kiír. Mellette a terminál naplója mutatja, mi történt.'},
+   {s:'#pythonView',t:'Python-kód tükör',x:'Ahogy játszol, a hozzá tartozó Python-kód sora kigyullad. A Vázlat módban a ___ mezőket kell kitöltened, a Teljes kód a megoldást mutatja. Egyes feladatoknál van haladó, Pythonic változat is.'},
+   {s:'#tabProgram',t:'Program (blokkok) mód',x:'Itt blokkokból építed össze a programot, majd lefuttatod vagy lépésenként követed a robottal. A „Minta megoldás” betöltése segítségnek számít: ilyenkor nem jár a ★ Önálló jelvény.'},
+   {s:'#globalProgress',t:'Haladás',x:'Itt látod, hány feladat kész. A ★ Önállóan jelvényt segítség nélkül oldott feladat kapja, a ◐ Segítséggel jelzés a felfedett megoldást jelzi. A kész feladat után kvíz is vár.'},
+   {s:'#btnOpenJson',t:'Saját pályák',x:'A JSON pályaszerkesztővel saját feladatot is készíthetsz.'},
+   {s:'#tuHelp',t:'Kész!',x:'Ezzel a ? gombbal bármikor újra megnézheted az útmutatót. Jó gyakorlást!'}
+  ],i=0,ov,spot,card;
+  function el(t,id){var e=document.createElement(t);if(id)e.id=id;return e}
+  function close(){[ov,spot,card].forEach(function(e){e&&e.remove()});ov=spot=card=null;document.removeEventListener('keydown',key,true)}
+  function key(e){e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close()}else if(e.key==='ArrowRight'||e.key==='Enter'&&!/BUTTON/.test(e.target.tagName)){e.preventDefault();go(1)}else if(e.key==='ArrowLeft'){e.preventDefault();go(-1)}}
+  function open(){close();ov=el('div','tuOv');spot=el('div','tuSpot');card=el('div','tuCard');card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');[ov,spot,card].forEach(function(e){document.body.appendChild(e)});document.addEventListener('keydown',key,true);i=0;draw()}
+  function go(d){i+=d;if(i<0)i=0;if(i>=S.length)return close();draw()}
+  function draw(){
+    var st=S[i],t=st.s&&document.querySelector(st.s),r=t&&t.getBoundingClientRect(),vis=r&&r.width>0&&r.height>0;
+    if(vis&&(r.top<0||r.bottom>innerHeight)){t.scrollIntoView({block:'center'});r=t.getBoundingClientRect()}
+    if(vis){spot.style.cssText='left:'+(r.left-6)+'px;top:'+(r.top-6)+'px;width:'+(r.width+12)+'px;height:'+(r.height+12)+'px'}
+    else spot.style.cssText='left:50%;top:50%;width:0;height:0';
+    card.innerHTML='<h3></h3><p></p><div class="tuRow"><button type="button" id="tuB">Vissza</button><button type="button" class="pri" id="tuN"></button><button type="button" id="tuX">Kihagyom</button><span class="tuCnt">'+(i+1)+' / '+S.length+'</span></div>';
+    card.querySelector('h3').textContent=st.t;card.querySelector('p').textContent=st.x;
+    var n=card.querySelector('#tuN');n.textContent=i===S.length-1?'Befejezés':'Tovább';
+    card.querySelector('#tuB').disabled=i===0;card.querySelector('#tuB').onclick=function(){go(-1)};n.onclick=function(){go(1)};card.querySelector('#tuX').onclick=close;
+    var w=card.offsetWidth,h=card.offsetHeight,L,T;
+    if(vis){L=Math.min(Math.max(12,r.left),innerWidth-w-12);T=r.bottom+16+h<innerHeight?r.bottom+16:(r.top-16-h>12?r.top-16-h:Math.max(12,innerHeight-h-12));if(r.width>innerWidth*.6&&r.height>innerHeight*.5)T=Math.max(12,innerHeight-h-20)}
+    else{L=(innerWidth-w)/2;T=(innerHeight-h)/2}
+    card.style.left=L+'px';card.style.top=T+'px';n.focus()
+  }
+  function ask(){
+    var o=el('div');o.style.cssText='position:fixed;inset:0;z-index:100001;background:rgba(5,12,15,.78);display:flex;align-items:center;justify-content:center;padding:12px';
+    var c=el('div','tuCard');c.style.cssText='position:static;width:min(400px,100%)';c.setAttribute('role','dialog');c.setAttribute('aria-modal','true');
+    c.innerHTML='<h3>Szeretnéd, hogy elmagyarázzam, hogyan működik?</h3><p>Egy rövid körbevezetés megmutatja, mit lehet csinálni a programban.</p><div class="tuRow"><button type="button" class="pri" id="tuY">Igen, mutasd</button><button type="button" id="tuNo">Nem, kezdjük</button></div>';
+    o.appendChild(c);document.body.appendChild(o);
+    function done(){o.remove();document.removeEventListener('keydown',ek,true)}
+    function ek(e){e.stopPropagation();if(e.key==='Escape'){done()}}
+    document.addEventListener('keydown',ek,true);
+    c.querySelector('#tuY').onclick=function(){done();open()};c.querySelector('#tuNo').onclick=done;c.querySelector('#tuY').focus()
+  }
+  var hb=el('button','tuHelp');hb.type='button';hb.textContent='?';hb.title='Útmutató megnyitása';hb.setAttribute('aria-label','Útmutató megnyitása');hb.onclick=open;document.body.appendChild(hb);
+  ask();
+})();
+</script>
+</body>
+</html>
